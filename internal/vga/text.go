@@ -51,6 +51,13 @@ func (v *VGA) text(img *image.Paletted) *image.Paletted {
 	return img
 }
 
+// Print writes over text on the screen and keeps its colors.
+func (v *VGA) Print(row, column int, text string) {
+	for i := range len(text) {
+		v.Text[2*(row*textColumns+column+i)] = text[i]
+	}
+}
+
 // lines are the box characters from B3h on: the number of strokes up, down,
 // left and right.
 var lines = [...][4]uint8{

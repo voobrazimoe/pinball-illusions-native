@@ -17,16 +17,26 @@ func (e *Engine) SetAction(action uint32, down bool) error {
 	if !ok {
 		return errors.New("unknown action")
 	}
-	if !e.ended && e.m.Screen() == dos.Table {
-		delete(e.pulses, k)
-		e.m.Key(k, down)
+	if e.ended || e.m.Screen() != dos.Table {
+		return nil
+	}
+	if action == hostabi.Spring {
+		e.spring(down)
+	} else {
+		e.hold(k, down)
 	}
 	return nil
 }
 
+func (e *Engine) hold(k uint8, down bool) {
+	delete(e.pulses, k)
+	e.m.Key(k, down)
+}
+
 // Key presses a DOS make code for a few frames. On a table, Tab goes to the
 // next one. F9 changes between the CD's music and the modules. F10 opens the
-// options, but not during a game, which it would end.
+// options, but not during a game, which it would end; there, P changes how the
+// plunger works.
 func (e *Engine) Key(code uint8) {
 	// The hosts send 127 for every key without a code of their own, the
 	// flippers' Shift, Ctrl and Alt too. For the game that is a debugging
@@ -41,6 +51,8 @@ func (e *Engine) Key(code uint8) {
 		e.failed = e.launch(Start{Table: table%TableCount + 1}, e.now)
 	case code == keyF9:
 		e.toggleCD()
+	case code == keyP && e.m.Screen() == dos.Options:
+		e.togglePlunger()
 	case code == keyF10:
 		if m := e.State().Mode; m != modePlaying && m != modeOptions {
 			e.failed = e.launch(Start{Options: true}, e.now)

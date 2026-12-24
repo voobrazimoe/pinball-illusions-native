@@ -64,9 +64,14 @@ type Engine struct {
 	prog dos.Program
 	data string
 
-	m      *dos.Machine
-	audio  *dos.Audio
-	useCD  bool
+	m     *dos.Machine
+	audio *dos.Audio
+	useCD bool
+
+	holdPlunger bool // the launch depends on how long the plunger is held
+	pulled      bool
+	pull        int // frames, while a ball waits
+
 	state  string // folder of settings.ini and the record, or empty
 	record []byte
 	from   Start
@@ -111,7 +116,7 @@ func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engi
 		return nil, fmt.Errorf("%s has %d bytes, not %d", filepath.Join(state, recordFile), len(record), dos.RecordSize)
 	}
 	e := &Engine{prog: prog, data: data, state: state, record: record,
-		useCD: keys[musicKey] != "mod", pulses: map[uint8]int{}}
+		useCD: keys[musicKey] != "mod", holdPlunger: keys[plungerKey] == "hold", pulses: map[uint8]int{}}
 	return e, e.launch(from, ns)
 }
 
@@ -162,6 +167,7 @@ func (e *Engine) launch(from Start, ns int64) error {
 	}
 	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
+	e.pulled = false
 	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
 	m.OnFrame = func(*dos.Machine) bool {
@@ -227,6 +233,7 @@ func (e *Engine) step() {
 		delete(e.pulses, k)
 		e.m.Key(k, false)
 	}
+	e.pullPlunger()
 	length := e.frame()
 	e.due += length
 	e.samples += length * SampleRate / 1e9
@@ -270,6 +277,9 @@ func (e *Engine) Advance(ns int64, sink func([]byte) error) error {
 func (e *Engine) Next() int64 { return int64(e.due) + 1 }
 
 func (e *Engine) render() {
+	if e.m.Screen() == dos.Options {
+		e.plungerOption()
+	}
 	e.picture = e.m.VGA.Picture(e.picture)
 	if e.img == nil || e.img.Rect != e.picture.Rect {
 		e.img = image.NewRGBA(e.picture.Rect)

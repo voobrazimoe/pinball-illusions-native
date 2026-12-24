@@ -33,8 +33,9 @@ const (
 	intro     = 0x335 // the call of the intro, before that of the table menu
 	tableLeft = 0x34F // after the call that plays a table
 	frameWait = 0x298BC
-	retrace   = 0x6E26 // the intro's wait for it
-	menuWait  = 0x25C6 // in the menu's wait for the frame callback
+	retrace   = 0x6E26  // the intro's wait for it
+	menuWait  = 0x25C6  // in the menu's wait for the frame callback
+	launch    = 0x2F354 // subtracts LaunchSpeed from the ball's speed at EDI+10h
 
 	clock = 4200 // units of Machine.time in a second
 
@@ -53,6 +54,8 @@ const (
 	menuQueue  = 0x1906 // the last 16 of them
 	menuLast   = 0x1538 // the last four
 	gameState  = 0xCBCC
+	fields     = 0x14   // points to the tables' other variables
+	laneBall   = 0x2906 // of those: points to the number of the ball at the plunger, or 0
 )
 
 // RecordSize is the size of the record with the options and high scores: a byte
@@ -64,7 +67,13 @@ const RecordSize = 0x200
 const (
 	StateSetup   = 0
 	StateAttract = 1
+	StatePlay    = 4
+	StateServe   = 6 // the ball waits at the plunger
+	StateLost    = 7
 )
+
+// LaunchSpeed is what the plunger gives a ball.
+const LaunchSpeed = 0x1770
 
 // Program is what the translation offers.
 type Program struct {
@@ -102,6 +111,9 @@ type Machine struct {
 	Save   func([]byte)
 	// SkipIntro goes to the menu as if a key were pressed in the intro.
 	SkipIntro bool
+	// Force is the speed of the next launch, or 0 for LaunchSpeed, the only
+	// one that the original has.
+	Force uint16
 
 	prog      Program
 	dir       string
@@ -217,6 +229,11 @@ func (m *Machine) hook(addr uint32) bool {
 		if m.audio != nil {
 			m.audio.menuFrame(m)
 		}
+	case launch:
+		if m.Force != 0 {
+			m.put16(c.EDI+0x10, m.get16(c.EDI+0x10)+LaunchSpeed-m.Force)
+			m.Force = 0
+		}
 	case startTrack:
 		return m.audio != nil && m.audio.first(m)
 	case musicFrame:
@@ -323,6 +340,12 @@ func (m *Machine) Table() int {
 
 // State is the state a table is in.
 func (m *Machine) State() uint16 { return m.get16(gameState) }
+
+// Waiting tells whether a ball is at the plunger of a table.
+func (m *Machine) Waiting() bool {
+	lane := m.get32(m.get32(fields) + laneBall)
+	return m.C.Mem[Base+lane] != 0
+}
 
 // Heap is the end of the memory in use, from Base.
 func (m *Machine) Heap() []byte { return m.C.Mem[Base:m.heap] }

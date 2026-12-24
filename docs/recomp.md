@@ -57,7 +57,10 @@ Enter pick a table or its information, and Esc quits.
 On a table, F1 to F8 start a game for that many players, Shift are the
 flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
 table, Esc and then Y leaves it for the menu. As in the original, the
-plunger always launches with the same force, and a ball lost soon after the
+plunger always launches with the same force. P on the options screen changes
+that to a force that grows while Down is held, for up to 0.7 seconds, and a
+launch on release (`plunger=hold` in `settings.ini`); Enter still launches at
+full force. That is a deliberate addition. A ball lost soon after the
 launch comes back once by itself. F9 changes between
 [CD music and modules](sound.md). F10 opens the options, except during a game.
 Options, high scores and `settings.ini` are kept in `userdata` beside the
