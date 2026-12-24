@@ -30,8 +30,7 @@ func (e *Engine) Key(code uint8) {
 			e.failed = err
 		}
 	case code == keyF9:
-		e.useCD = !e.useCD
-		e.audio.SetCD(e.useCD)
+		e.toggleCD()
 	case !e.ended:
 		e.m.Key(code, true)
 		e.pulses[code] = pulse

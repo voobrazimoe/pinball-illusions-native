@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/sound"
@@ -54,6 +55,7 @@ type Engine struct {
 	m      *dos.Machine
 	audio  *dos.Audio
 	useCD  bool
+	state  string // folder of settings.ini, or empty
 	run    chan bool // true: run one frame; false: stop
 	done   chan bool // closed when the program has ended
 	ended  bool
@@ -78,6 +80,39 @@ var _ hostabi.Core = (*Engine)(nil)
 func Load(prog dos.Program, data string, table int, useCD bool, ns int64) (*Engine, error) {
 	e := &Engine{prog: prog, data: data, useCD: useCD, pulses: map[uint8]int{}}
 	return e, e.setTable(table, ns)
+}
+
+// LoadCore starts the first table for a host: settings are kept in the folder
+// state.
+func LoadCore(prog dos.Program, data, state string, ns int64) (*Engine, error) {
+	keys, err := settings.ReadText(state)
+	if err != nil {
+		return nil, err
+	}
+	e, err := Load(prog, data, 1, keys[musicKey] != "mod", ns)
+	if err != nil {
+		return nil, err
+	}
+	e.state = state
+	return e, nil
+}
+
+// musicKey is music=cd or music=mod in settings.ini.
+const musicKey = "music"
+
+func (e *Engine) toggleCD() {
+	e.useCD = !e.useCD
+	e.audio.SetCD(e.useCD)
+	if e.state == "" {
+		return
+	}
+	value := "mod"
+	if e.useCD {
+		value = "cd"
+	}
+	if err := settings.SetText(e.state, [2]string{musicKey, value}); err != nil {
+		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
+	}
 }
 
 func (e *Engine) setTable(table int, ns int64) error {

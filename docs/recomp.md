@@ -53,6 +53,15 @@ says. F1 to F8 start a game for that many players, Shift are the flippers,
 Down the plunger, Space a nudge, P pauses, Tab goes to the next table, F9
 changes between [CD music and modules](sound.md).
 
+On macOS, with a GOG installer:
+
+    go run ./cmd/piimport setup_pinball_illusions.exe game
+    python3 tools/pmax.py game/ILLUSION.EXE game
+    tools/build_macos.sh game
+
+The app looks for the folder `game` beside itself, then asks. The choice of
+music is kept in `settings.ini`.
+
     PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
 
 starts a game on every table through the host's interface. With
