@@ -11,17 +11,22 @@ import (
 // SetAction holds or releases a control of a table, whatever key or button
 // works it. Elsewhere the hosts' keys arrive through Key.
 func (e *Engine) SetAction(action uint32, down bool) error {
-	keys := map[uint32]uint8{hostabi.Left: keyLeft, hostabi.Right: keyRight,
-		hostabi.Spring: keyEnter, hostabi.Tilt: keySpace}
-	k, ok := keys[action]
-	if !ok {
+	if action >= uint32(len(actionKeys)) {
 		return errors.New("unknown action")
 	}
-	if e.ended || e.m.Screen() != dos.Table {
-		return nil
-	}
-	e.hold(k, down)
+	e.held[action] = down
+	e.holdAction(action)
 	return nil
+}
+
+// actionKeys are the game's keys for the actions.
+var actionKeys = [...]uint8{hostabi.Left: keyLeft, hostabi.Right: keyRight, hostabi.Spring: keyEnter, hostabi.Tilt: keySpace}
+
+// holdAction holds the action's key while the keyboard or the gamepad does.
+func (e *Engine) holdAction(action uint32) {
+	if !e.ended && e.m.Screen() == dos.Table {
+		e.hold(actionKeys[action], e.held[action] || e.padHolds(action))
+	}
 }
 
 func (e *Engine) hold(k uint8, down bool) {
@@ -61,53 +66,6 @@ func (e *Engine) Key(code uint8) {
 func (e *Engine) press(code uint8) {
 	e.m.Key(code, true)
 	e.pulses[code] = pulse
-}
-
-// Gamepad: on a table, shoulders and triggers are the flippers, A or Down the
-// plunger, B or Y a nudge, Start the first player's game. In the menu and the
-// options the cross moves, A and Start choose. Back is Esc.
-func (e *Engine) Gamepad(kind, a, b int) error {
-	const button, trigger = 0, 1
-	if e.ended || kind != button && kind != trigger {
-		return nil
-	}
-	if e.m.Screen() != dos.Table {
-		keys := map[int]uint8{0: keyEnter, 6: keyEnter, 1: keyEsc, 4: keyEsc,
-			11: cursorUp, 12: cursorDown, 13: cursorLeft, 14: cursorRight}
-		if k, ok := keys[a]; ok && kind == button && b != 0 {
-			if k == keyEnter && e.m.Screen() == dos.Intro {
-				k = keySpace
-			}
-			e.Key(k)
-		}
-		return nil
-	}
-	if kind == trigger {
-		action := hostabi.Left
-		if a == 5 {
-			action = hostabi.Right
-		}
-		return e.SetAction(action, b > 8000)
-	}
-	switch a {
-	case 0, 12:
-		return e.SetAction(hostabi.Spring, b != 0)
-	case 1, 3:
-		return e.SetAction(hostabi.Tilt, b != 0)
-	case 9, 13, 15:
-		return e.SetAction(hostabi.Left, b != 0)
-	case 10, 14, 16:
-		return e.SetAction(hostabi.Right, b != 0)
-	case 6:
-		if b != 0 {
-			e.Key(keyF1)
-		}
-	case 4:
-		if b != 0 {
-			e.Key(keyEsc)
-		}
-	}
-	return nil
 }
 
 func (e *Engine) Release() {}

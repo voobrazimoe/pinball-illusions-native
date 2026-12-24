@@ -382,6 +382,11 @@ func (m *Machine) Waiting() bool {
 	return m.C.Mem[Base+lane] != 0
 }
 
+// Paused tells whether a table is paused, and Asking whether it asks if the
+// player really wants to leave.
+func (m *Machine) Paused() bool { return m.game != nil && m.game.Paused }
+func (m *Machine) Asking() bool { return m.game != nil && m.game.Asking }
+
 // Joining tells whether a table waits for a game to start, or for the first
 // ball's launch, when more players can still join.
 func (m *Machine) Joining() bool {

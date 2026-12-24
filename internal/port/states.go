@@ -468,6 +468,8 @@ func (g *Game) pause() {
 		g.p8(v+musicOn, 0xFF)
 		return
 	}
+	g.Paused = true
+	defer func() { g.Paused = false }()
 	g.p16(pauseFrames, 0)
 	g.p8(keyTyped, 0)
 	g.p8(v+musicOn, 0)
@@ -507,6 +509,8 @@ func (g *Game) pause() {
 
 // quit asks whether to leave the table. Any key but Y goes on.
 func (g *Game) quit(scroll func()) bool {
+	g.Asking = true
+	defer func() { g.Asking = false }()
 	v := g.vars()
 	g.p8(v+keyEscape, 0)
 	g.p8(v+keyYes, 0)

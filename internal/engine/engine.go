@@ -94,6 +94,8 @@ type Engine struct {
 	now       int64
 	suspended bool
 	pulses    map[uint8]int
+	held      [len(actionKeys)]bool // by the hosts' SetAction
+	pad       pad
 	pcm       []byte
 
 	picture *image.Paletted
@@ -307,7 +309,7 @@ func Shape(p image.Point) image.Point {
 func (e *Engine) Frame() *image.RGBA { return e.notice.Over(&e.noticeFrame, e.img, e.now) }
 
 func (e *Engine) State() hostabi.State {
-	s := hostabi.State{Tick: e.ticks, Suspended: e.suspended, Mode: modeStartup, MouseActive: e.mousePlunger()}
+	s := hostabi.State{Tick: e.ticks, Suspended: e.suspended, Mode: modeStartup, MouseActive: e.mousePlunger(), Gamepad: e.pad.connected}
 	if e.crtSupported {
 		s.CRT = e.crt
 	}
@@ -340,6 +342,8 @@ func (e *Engine) Close() error { e.stop(); return nil }
 
 func (e *Engine) Suspend() error {
 	e.suspended = true
+	e.held = [len(actionKeys)]bool{}
+	e.releasePad()
 	if e.ended {
 		return nil
 	}

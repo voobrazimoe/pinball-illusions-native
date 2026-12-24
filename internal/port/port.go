@@ -22,6 +22,10 @@ type Game struct {
 	ballDots [4][]dot   // the pictures of the tables' balls
 	pages    []menuPage // of the menu, while it runs
 
+	// Paused is set while a table is paused, and Asking while it asks
+	// whether to leave.
+	Paused, Asking bool
+
 	// Settings, if set, gives those that the host adds to the options.
 	Settings func() []Setting
 }
