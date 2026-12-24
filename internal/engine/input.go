@@ -28,7 +28,11 @@ func (e *Engine) SetAction(action uint32, down bool) error {
 // next one. F9 changes between the CD's music and the modules. F10 opens the
 // options, but not during a game, which it would end.
 func (e *Engine) Key(code uint8) {
-	if e.ended {
+	// The hosts send 127 for every key without a code of their own, the
+	// flippers' Shift, Ctrl and Alt too. For the game that is a debugging
+	// key: it puts the ball back at the start, then adds more balls, which
+	// the game launches by itself.
+	if e.ended || code > lastCode {
 		return
 	}
 	table := e.m.Table()

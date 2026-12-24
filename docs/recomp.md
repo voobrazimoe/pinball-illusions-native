@@ -56,7 +56,9 @@ says. Space skips the intro and the credits. In the menu the cursor keys and
 Enter pick a table or its information, and Esc quits.
 On a table, F1 to F8 start a game for that many players, Shift are the
 flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
-table, Esc and then Y leaves it for the menu. F9 changes between
+table, Esc and then Y leaves it for the menu. As in the original, the
+plunger always launches with the same force, and a ball lost soon after the
+launch comes back once by itself. F9 changes between
 [CD music and modules](sound.md). F10 opens the options, except during a game.
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.

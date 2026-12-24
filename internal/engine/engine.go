@@ -44,6 +44,7 @@ const (
 	keyF9    = 0x43
 	keyF10   = 0x44
 	keyEsc   = 0x01
+	lastCode = 0x58 // F12, the last key of a PC keyboard
 
 	cursorUp, cursorLeft, cursorRight, cursorDown = 0x48, 0x4B, 0x4D, 0x50
 )
