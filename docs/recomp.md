@@ -53,8 +53,16 @@ holes, targets (`rules`), goals, counters and values that change by themselves
 (`goals`), the scripts and modes (`script`), points (`score`) and blinking
 lamps (`lamps`). The states of a game are there too: serving, play, lost and
 extra balls, the bonus, high scores and their names, pauses, and what a table
-shows without a game (`states`). The table's data says what counts when; the code only runs
-it. A routine works on the program's memory like the
+shows without a game (`states`). The display has its texts and numbers (`text`)
+and its programs, animations and the choice of music (`display`). Drawing has
+the balls, flippers and scrolling (`draw`), and lamps and targets (`pictures`,
+`targets`, `lamps`). Still translated are the sound driver, the setup of a game
+and its balls, the bonus count and video game of each table, and everything
+before a table: loading, intro, menu and options.
+
+The table's data says what counts when; the code only runs it. The pictures of
+the balls are code in the original, one instruction for each pixel;
+`ballPicture` reads them from the player's copy. A routine works on the program's memory like the
 original, so the rest of the translation runs beside it. `PORTS` in
 `tools/x86go.py` lists the addresses; a new routine goes there and into
 `Routines` in `port.go`.
@@ -70,13 +78,18 @@ The game runs these by default, and the translation alone with
   table's data leads to (about 700 commands and 100 goals each) and runs every
   one with random players, counts and states. Kinds of goals that no table has
   stay unchecked.
+- `TestDisplay` runs each of the 85 to 101 programs for the display that these
+  lead to, alone and with others, and compares the display in every frame.
+- `TestDraw` draws balls, flippers, lamps and targets in random places and
+  states, on both layers, and runs the holes and the banks of drop targets.
 - `TestSame` plays 4000 frames on each table with and without the port and
   compares memory and picture after each.
 - `TestGames` does that for 12000 frames of whole games with several players,
-  extra balls, pauses and names, `TestAttract` for a table without a game.
+  extra balls, pauses and names, `TestAttract` for a table without a game, and
+  `TestModes` for 1500 frames in each other video mode with other options.
 
-They leave out the 68000's registers and the scratch memory of the contact
-test, which nothing reads afterwards.
+They leave out the 68000's registers and scratch memory of single routines,
+which nothing reads afterwards.
 
 ## Playing it
 

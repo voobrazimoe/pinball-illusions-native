@@ -193,3 +193,12 @@ func (g *Game) flipperSounds() {
 		g.p8(soundsMade+i, is)
 	}
 }
+
+// restFlippers moves the flippers while no ball is in play, four times a
+// frame as with one (1048Bh).
+func (g *Game) restFlippers() {
+	for range 4 {
+		g.controls()
+	}
+	g.flipperSounds()
+}

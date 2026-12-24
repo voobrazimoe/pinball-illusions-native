@@ -214,9 +214,7 @@ func (g *Game) command(s uint32) bool {
 	case cmdRaiseTarget:
 		if g.d16(a) == triggerDrop {
 			g.p8(a+dropDown, 0)
-			g.p32(regA0, a)
-			g.p16(regD0, g.d16(at+6))
-			g.original(0x28E5D)
+			g.setDrop(a, g.d8(at+6))
 		}
 	case cmdReach:
 		g.reach(a)
@@ -356,7 +354,7 @@ func (g *Game) freeBall(hole uint32) {
 	g.p32(regBall, b.a)
 	b.p8(ballStuck, b.d8(ballStuck)&^0x80)
 	g.p8(hole+holeBall, 0)
-	g.original(0x14DD6)
+	g.eraseBall(b)
 	g.p16(v+ballCount, g.d16(v+ballCount)-1)
 	g.toPlunger(ball{g, g.d32(regBall)})
 	g.p16(v+ballsToCome, g.d16(v+ballsToCome)+1)

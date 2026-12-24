@@ -130,3 +130,149 @@ func (g *Game) darken(lamp uint32) {
 
 // playerMask is the bit of the player whose turn it is.
 func (g *Game) playerMask() uint8 { return g.d8(g.vars() + playerMask) }
+
+// More of a lamp's record.
+const (
+	lampNotDrawn = 0x04 // flags in lampBlinks,
+	lampLarge    = 0x08 // it has a target's picture
+	lampX        = 0x14 // of that
+	lampY        = 0x18
+	lampNumber   = 0x1C
+)
+
+// The lamps of a table are in groups, for each of which there is a record.
+const (
+	groupLamps  = 0x00 // the first one
+	groupFlags  = 0x04 // bit 0: it blinks, bit 1: nothing happens when all are lit
+	groupReward = 0x06 // for when they are
+
+	lampGroups = 0x28DE // from vars: a list of the groups, and before it one of
+	//                     those whose lit lamps the flippers move on
+	lampNo     = 0x16AC // of the lamp before the one that is next,
+	lampGroup  = 0x16AE // and the place of its group in the list
+	lampSeen   = 0x16B2 // what each lamp shows, 0 or FFh
+	moveRight  = 0x2A7B // a flipper's key was pressed
+	moveLeft   = 0x2A7C
+	lampsMoved = 0x2A7A
+
+	groupFrames = 16
+)
+
+// switchLamp has a lamp drawn, lit or dark (28FBAh, 28FF8h).
+func (g *Game) switchLamp(lamp uint32, lit bool) {
+	no := uint32(g.d16(lamp + lampNumber))
+	if g.d8(lamp+lampBlinks)&lampLarge != 0 {
+		if no *= 2; lit {
+			no--
+		}
+		g.drawPicture(no, g.d32(lamp+lampX), g.d32(lamp+lampY))
+		return
+	}
+	value := uint8(0)
+	if lit {
+		value = 0xFF
+	}
+	g.p8(lampWanted+no, value)
+}
+
+// lamps switches lamps on and off, from group to group: a frame looks at 32
+// and the rest of a group, and changes up to 8 (2EF7Ah).
+func (g *Game) lamps() {
+	v := g.vars()
+	player := g.d16(v+playerBit) & 31
+	list, no := g.d32(v+lampGroup), g.d16(v+lampNo)
+	const lamps = 32
+	changes := 8
+	seen := 0
+groups:
+	for {
+		g.p16(v+lampNo, no)
+		if seen > lamps {
+			break
+		}
+		group := g.d32(list)
+		if group == 0 {
+			list, no = g.d32(v+lampGroups), 0xFFFF
+			g.p16(v+lampNo, no)
+			if group = g.d32(list); group == 0 {
+				break
+			}
+		}
+		g.p32(regBall, group)
+		all := true
+		for lamp := g.d32(group + groupLamps); lamp != 0; lamp = g.d32(lamp + lampNext) {
+			no++
+			if g.d8(lamp+lampBlinks)&2 != 0 {
+				all = false
+				left := g.d8(lamp+lampLeft) - 1
+				if int8(left) < 0 {
+					g.p8(lamp+lampLit, ^g.d8(lamp+lampLit))
+					left = g.d8(lamp + lampRate)
+				}
+				g.p8(lamp+lampLeft, left)
+			}
+			on := g.d8(lamp+lampLit) != 0 && (g.d8(lamp+lampOn)|g.d8(lamp+lampOnToo))>>player&1 != 0
+			all = all && on
+			at := index(v+lampSeen, int(int16(no)), 1)
+			if on != (g.d8(at) != 0) {
+				if on {
+					g.p8(at, 0xFF)
+				} else {
+					g.p8(at, 0)
+				}
+				if g.d8(lamp+lampBlinks)&lampNotDrawn == 0 {
+					g.switchLamp(lamp, on)
+				}
+				if changes--; changes == 0 {
+					break groups
+				}
+			}
+			seen++
+		}
+		list += 4
+		if flags := g.d8(group + groupFlags); all && flags&2 == 0 {
+			g.p8(group+groupFlags, flags|1)
+			if flags&1 == 0 {
+				g.showAny(g.d32(group + groupReward))
+				g.blinkGroup(group)
+			}
+		}
+	}
+	g.p32(v+lampGroup, list)
+	g.moveLamps()
+}
+
+// blinkGroup lets the lamps of a group blink together (2EF17h).
+func (g *Game) blinkGroup(group uint32) {
+	v := g.vars()
+	top := g.d32(v + groupTop)
+	g.p16(top, groupFrames)
+	g.p32(top+2, group)
+	g.p32(v+groupTop, top+blinkSize)
+	for l := g.d32(group); l != 0; l = g.d32(l + lampNext) {
+		g.p8(l+lampBlinks, g.d8(l+lampBlinks)|1)
+	}
+}
+
+// moveLamps moves the lit lamps of some groups on by one when a flipper is
+// used.
+func (g *Game) moveLamps() {
+	v := g.vars()
+	if g.d8(v+moveLeft)|g.d8(v+moveRight) == 0 {
+		g.p8(v+lampsMoved, 0)
+		return
+	}
+	if g.d8(v+lampsMoved) != 0 {
+		return
+	}
+	g.p8(v+lampsMoved, 0xFF)
+	for at := g.d32(v+lampGroups) - 4; g.d32(at) != 0; at -= 4 {
+		lamp := g.d32(g.d32(at))
+		first := g.d8(lamp)
+		for next := g.d32(lamp + lampNext); next != 0; next = g.d32(lamp + lampNext) {
+			g.p8(lamp, g.d8(next))
+			lamp = next
+		}
+		g.p8(lamp, first)
+	}
+}

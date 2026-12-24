@@ -17,6 +17,8 @@ import (
 type Game struct {
 	c   *x86.CPU
 	mem []byte // from the start of the program's data segment
+
+	ballDots [4][]dot // the pictures of the tables' balls
 }
 
 // Install puts the routines of this package in place of their translations.
@@ -80,7 +82,8 @@ func (g *Game) Routines() []Routine {
 		{Addr: 0x29A5A, Name: "toPlunger", Run: func() { g.toPlunger(ball{g, g.d32(0x10)}) }},
 	}
 	list = append(list, g.textRoutines()...)
-	return append(list, g.displayRoutines()...)
+	list = append(list, g.displayRoutines()...)
+	return append(list, g.drawRoutines()...)
 }
 
 // The 68000's registers, which the original keeps in memory.

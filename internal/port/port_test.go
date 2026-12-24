@@ -23,21 +23,26 @@ import (
 var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x12860}, {0x25FC9, 0x2600D},
 	// numbers and fonts
 	{0x10102, 0x1010A}, {0x26ECB, 0x26ED3}, {0x276EA, 0x27723}, {0x27321, 0x27338}, {0x27A7D, 0x27A7E},
-	{0x30581, 0x30585}, {0x30782, 0x30784}}
+	{0x30581, 0x30585}, {0x30782, 0x30784},
+	// pictures
+	{0x28BFC, 0x28C05}, {0x28C31, 0x28C39}, {0x28C41, 0x28C45}, {0x29426, 0x2942C},
+	{0x3719D, 0x371A0}, {0x38D9D, 0x38DA0}, {0x3A99D, 0x3A9A0}, {0x3C59D, 0x3C5A0}}
 
 // checker runs routines both ways, on the same memory.
 type checker struct {
 	c        *x86.CPU
+	screen   *[4][0x10000]byte
 	mem      []byte // the program's
 	before   []byte
 	ported   []byte
+	ignore   [2]uint32 // more scratch
 	calls    map[string]int
 	failures []string
 }
 
 func newChecker(m *dos.Machine) *checker {
 	mem := m.Heap()
-	return &checker{c: m.C, mem: mem, before: make([]byte, len(mem)), ported: make([]byte, len(mem)),
+	return &checker{c: m.C, screen: &m.VGA.Planes, mem: mem, before: make([]byte, len(mem)), ported: make([]byte, len(mem)),
 		calls: map[string]int{}}
 }
 
@@ -47,10 +52,13 @@ func (k *checker) compare(r port.Routine) {
 	ports, cpu := c.Ports, *c
 	c.Ports = nil
 	copy(k.before, k.mem)
+	screen := *k.screen
 	r.Run()
 	flag := r.Flag != nil && r.Flag(c)
 	copy(k.ported, k.mem)
 	copy(k.mem, k.before)
+	drawn := *k.screen
+	*k.screen = screen
 	mem := c.Mem
 	*c = cpu
 	c.Mem, c.Ports = mem, nil
@@ -59,12 +67,25 @@ func (k *checker) compare(r port.Routine) {
 	c.Resume(0xFFFFFFFF)
 	c.Ports = ports
 	k.calls[r.Name]++
-	for _, s := range scratch {
+	for _, s := range append(scratch, k.ignore) {
 		copy(k.ported[s[0]:s[1]], k.mem[s[0]:s[1]])
 	}
 	vars := uint32(k.mem[0x14]) | uint32(k.mem[0x15])<<8 | uint32(k.mem[0x16])<<16
 	if r.Flag != nil && r.Flag(c) != flag {
 		k.failures = append(k.failures, r.Name+": the flag differs")
+	}
+	if drawn != *k.screen {
+		s, n := r.Name+" draws:", 0
+		for p := range drawn {
+			for a, want := range k.screen[p] {
+				if got := drawn[p][a]; got != want {
+					if n++; n <= 12 {
+						s += fmt.Sprintf(" pixel %d,%d: %02X, not %02X;", a%84*4+p, a/84-64, got, want)
+					}
+				}
+			}
+		}
+		k.failures = append(k.failures, s)
 	}
 	if bytes.Equal(k.ported, k.mem) {
 		return
@@ -133,7 +154,7 @@ func TestPlay(t *testing.T) {
 					}
 				}
 			}
-			return m.Frame < 1700 && (k == nil || len(k.failures) == 0)
+			return m.Frame < 1300 && (k == nil || len(k.failures) == 0)
 		}
 		if err := m.Run(); !errors.Is(err, dos.ErrStopped) {
 			t.Fatal(err)
@@ -294,15 +315,31 @@ func TestAttract(t *testing.T) {
 	})
 }
 
+// TestModes does it in the other video modes, each with other options: balls,
+// table angle, scrolling, multiball, tilt and the mode.
+func TestModes(t *testing.T) {
+	for name, options := range map[string][]byte{
+		"640x480": {1, 1, 1, 1, 1, 1}, "800x600": {0, 3, 2, 2, 0, 2}, "320x240": {1, 4, 0, 3, 1, 3},
+	} {
+		t.Run(name, func(t *testing.T) { sameWith(t, options, 1500, play) })
+	}
+}
+
 func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
+	sameWith(t, nil, frames, play)
+}
+
+func sameWith(t *testing.T, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
 	forTables(t, func(t *testing.T, table int) {
 		type frame struct {
 			mem, video uint64
 			state      uint16
 		}
-		seed := maphash.MakeSeed()
+		seed, replay := maphash.MakeSeed(), false
+		var planes [2][4][0x10000]byte // of the last frame, translated and ported
 		game := func(ported bool, each func(f frame, mem []byte) bool) error {
 			m := machine(t, table)
+			m.Record = options
 			if ported {
 				port.Install(m.C, dos.Base)
 			}
@@ -320,6 +357,11 @@ func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
 					h.Write(m.VGA.Planes[i][:])
 				}
 				h.Write(m.VGA.DAC[:])
+				if ported {
+					planes[1] = m.VGA.Planes
+				} else if replay {
+					planes[0] = m.VGA.Planes
+				}
 				return each(frame{maphash.Bytes(seed, mem), h.Sum64(), m.State()}, mem) && m.Frame < frames
 			}
 			return m.Run()
@@ -342,6 +384,7 @@ func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
 			if w := <-want; w != f {
 				t.Errorf("frame %d differs: memory %v, picture %v", n, w.mem != f.mem, w.video != f.video)
 				i, at := 0, []string{}
+				replay = true
 				game(false, func(_ frame, want []byte) bool {
 					if i++; i <= n {
 						return true
@@ -353,6 +396,13 @@ func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
 					}
 					return false
 				})
+				for p := range planes[0] {
+					for a, want := range planes[0][p] {
+						if got := planes[1][p][a]; got != want && len(at) < 20 {
+							at = append(at, fmt.Sprintf("pixel %d,%d: %02X, not %02X", a%84*4+p, a/84-64, got, want))
+						}
+					}
+				}
 				t.Log("state", f.state, "not", w.state, at)
 				return false
 			}

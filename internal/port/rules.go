@@ -283,10 +283,7 @@ func (g *Game) dropTarget(t uint32) {
 		g.sound(a)
 	}
 	g.p8(t+dropDown, 0xFF)
-	top := g.d32(v+redrawTop) - 6
-	g.p32(top+2, t)
-	g.p16(top, 1)
-	g.p32(v+redrawTop, top)
+	g.redraw(t)
 	for o := g.d32(bank); o != 0; o = g.d32(o + dropNext) {
 		if g.d8(o+dropDown) == 0 {
 			return

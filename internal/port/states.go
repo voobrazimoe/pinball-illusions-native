@@ -112,24 +112,12 @@ const (
 
 // Routines that draw and play, not ported yet.
 const (
-	waitFrame    = 0x29889 // for the retrace; then it draws the balls
-	scroll       = 0x301C9
-	scrollShow   = 0x30114 // up and down, without a game
-	keysNow      = 0x156C3
-	nudgeNow     = 0x14DE1
-	drawLamps    = 0x2EF7A
-	drawTargets  = 0x30784
-	drawRest     = 0x14C45
-	restFlippers = 0x1048B
-	silence      = 0x28388
-	unsilence    = 0x283A3
-	stopTrack    = 0x9C6C
-	goOnTrack    = 0x9CA6
-	pictureFile  = 0x26A6D
-	eraseBall    = 0x14DD6
-	ballShadow   = 0x2994A
-	ballPicture  = 0x2996F
-	ballEffect   = 0x10080
+	silence     = 0x28388
+	unsilence   = 0x283A3
+	stopTrack   = 0x9C6C
+	goOnTrack   = 0x9CA6
+	pictureFile = 0x26A6D
+	ballEffect  = 0x10080
 )
 
 func (g *Game) run(routines ...uint32) {
@@ -152,7 +140,10 @@ func (g *Game) pressed(key uint32) bool {
 
 // tableFrame waits for the next frame and moves the balls.
 func (g *Game) tableFrame() {
-	g.run(waitFrame, scroll, keysNow, nudgeNow, drawLamps, drawTargets, drawRest)
+	g.waitFrame()
+	g.scroll()
+	g.lamps()
+	g.targets()
 }
 
 func (g *Game) blinkAll() {
@@ -351,7 +342,9 @@ func (g *Game) lostAll() bool {
 		p -= 4
 		g.p32(p, g.d32(last))
 		g.p32(last, b.a)
-		g.run(eraseBall, ballShadow, ballPicture)
+		g.eraseBall(b)
+		g.clearBelow()
+		b.p16(ballAt, belowTable)
 		left := g.d16(v+ballCount) - 1
 		g.p16(v+ballCount, left)
 		if left == 0 {
@@ -459,7 +452,7 @@ func (g *Game) pause() {
 			g.p8(keyTyped, 0)
 		}
 		if g.d8(v+keyEscape) != 0 {
-			if g.quit(scroll) {
+			if g.quit(g.scroll) {
 				return
 			}
 			g.p8(v+keyYes, 0)
@@ -474,7 +467,8 @@ func (g *Game) pause() {
 		g.run(pictureFile)
 		g.p32(regVars, v)
 		g.p32(regA6, a6)
-		g.run(waitFrame, scroll, keysNow)
+		g.waitFrame()
+		g.scroll()
 		g.clearDisplay()
 		g.print(textPaused)
 		if g.d16(pauseFrames)&blink != 0 {
@@ -489,13 +483,15 @@ func (g *Game) pause() {
 }
 
 // quit asks whether to leave the table. Any key but Y goes on.
-func (g *Game) quit(scroll uint32) bool {
+func (g *Game) quit(scroll func()) bool {
 	v := g.vars()
 	g.p8(v+keyEscape, 0)
 	g.p8(v+keyYes, 0)
 	g.p8(keyTyped, 0)
 	for {
-		g.run(waitFrame, scroll, keysNow, restFlippers)
+		g.waitFrame()
+		scroll()
+		g.restFlippers()
 		g.clearDisplay()
 		g.print(textReallyQuit)
 		if g.d8(v+keyYes) != 0 {
@@ -588,9 +584,11 @@ func (g *Game) countBonus() {
 		for range max(g.d16(rec+bonusTimes), 1) {
 			g.addDecimal(v+bonusScore, rec+bonusEnd)
 		}
-		g.run(waitFrame, scroll, keysNow, restFlippers)
+		g.waitFrame()
+		g.scroll()
+		g.restFlippers()
 		g.blinkAll()
-		g.run(drawLamps)
+		g.lamps()
 		g.clearDisplay()
 		g.p8(keyTyped, 0)
 		g.p32(regBall, gameHelp)
@@ -620,9 +618,11 @@ func (g *Game) showBonus() {
 	g.p16(bonusFrames, uint16(time*uint32(g.d16(v+secondTicks))/50))
 	g.p16(bonusLeast, g.d16(v+secondTicks)>>1)
 	for {
-		g.run(waitFrame, scroll, keysNow, restFlippers)
+		g.waitFrame()
+		g.scroll()
+		g.restFlippers()
 		g.blinkAll()
-		g.run(drawLamps)
+		g.lamps()
 		if n := g.d16(bonusLeast); n != 0 {
 			g.p16(bonusLeast, n-1)
 		} else if g.d8(keyTyped) != 0 {
@@ -645,7 +645,9 @@ func (g *Game) attract() {
 		g.run(pictureFile)
 		g.p8(keyTyped, 0)
 	}
-	g.run(waitFrame, scrollShow, keysNow, restFlippers)
+	g.waitFrame()
+	g.scrollShow()
+	g.restFlippers()
 	if g.d8(v+showScores) != 0 {
 		g.lastScores()
 	} else {
@@ -665,7 +667,7 @@ func (g *Game) attract() {
 		}
 	}
 	if g.d8(v+keyEscape) != 0 {
-		if !g.quit(scrollShow) {
+		if !g.quit(g.scrollShow) {
 			g.p8(v+attractNow, 1)
 		}
 		return
@@ -849,7 +851,9 @@ func (g *Game) typeName() {
 func (g *Game) nameWait(frames uint16) {
 	g.p16(nameFrames, frames)
 	for ; frames > 0; frames-- {
-		g.run(waitFrame, scroll, keysNow, restFlippers)
+		g.waitFrame()
+		g.scroll()
+		g.restFlippers()
 		g.p16(nameFrames, frames-1)
 	}
 }

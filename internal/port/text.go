@@ -2,11 +2,12 @@ package port
 
 import "strconv"
 
-// The display is 160 by 32 dots, a byte each. It has two layers, one for
-// texts and one for pictures, which are put together on the way to the screen.
+// The display is 160 by 16 dots, a byte each, with as many rows below that are
+// not seen. It has two layers, one for texts and one for pictures, which are
+// put together on the way to the screen.
 const (
-	displayWidth  = 160
-	displayHeight = 32
+	displayWidth = 160
+	displayRows  = 32
 
 	textLayer    = 0x27D00 // selectors
 	pictureLayer = 0x27D02
@@ -18,7 +19,7 @@ func (g *Game) layer(selector uint32) uint32 { return g.c.Base(g.d16(selector)) 
 
 func (g *Game) clearLayer(selector uint32, dot uint8) {
 	a := g.layer(selector)
-	dots := g.c.Mem[a : a+displayWidth*displayHeight]
+	dots := g.c.Mem[a : a+displayWidth*displayRows]
 	for i := range dots {
 		dots[i] = dot
 	}
