@@ -23,6 +23,9 @@ import (
 // scratch are the variables that nothing reads after a routine: the 68000's
 // registers but A4, A5 and A7, and what the translation keeps between its parts.
 var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x12860}, {0x25FC9, 0x2600D},
+	// the menu
+	{0x0131B, 0x0131D}, {0x0140A, 0x0150C}, {0x0153C, 0x01540}, {0x0154C, 0x01550}, {0x01554, 0x01890},
+	{0x02E31, 0x02E35}, {0x03B47, 0x03B4B}, {0x03B4F, 0x03B72}, {0x05D67, 0x05DCF}, {0x05E1D, 0x05E21},
 	// loading
 	{0x0933E, 0x0933F}, {0x0911E, 0x0911F}, {0x098FE, 0x09944}, {0x0A320, 0x0A322}, {0x0A113, 0x0A117}, {0x0A2BB, 0x0A2C7}, {0x0A322, 0x0A323},
 	{0x0A72B, 0x0AA2B}, {0x0B5B2, 0x0B5B6}, {0x0B721, 0x0B725}, {0x0B735, 0x0B743},
@@ -402,6 +405,36 @@ func sameWith(t *testing.T, options []byte, frames int, play func(*dos.Machine, 
 	forTables(t, func(t *testing.T, table int) { sameRun(t, table, options, frames, play) })
 }
 
+// TestMenu shows the credits and the greetings, moves the cursor, looks at the
+// information about each table, and quits.
+func TestMenu(t *testing.T) {
+	const (
+		escape, enter, space  = 0x01, 0x1C, 0x39
+		up, left, right, down = 0x48, 0x4B, 0x4D, 0x50
+	)
+	keys := map[int]uint8{1200: 0x0F, 1202: 0x3A, 1204: 0x2A, 1206: 0x1D, 2300: escape,
+		2500: down, 2550: right, 2600: left, 2650: up, 2660: up, 2700: right, 2750: enter, 3700: escape,
+		8300: 0x3C, 8302: escape}
+	for table := range 3 {
+		at := 3900 + 1400*table
+		keys[at], keys[at+30], keys[at+60], keys[at+1260] = down, right, space, escape
+	}
+	sameRun(t, 0, nil, 9000, func(m *dos.Machine, r *rand.Rand) {
+		if key, ok := keys[m.Frame]; ok {
+			m.Key(key, true)
+		}
+	})
+}
+
+// TestCredits lets them go on through all colours and figures, and quits.
+func TestCredits(t *testing.T) {
+	sameRun(t, 0, nil, 9000, func(m *dos.Machine, r *rand.Rand) {
+		if m.Frame == 8600 {
+			m.Key(0x01, true)
+		}
+	})
+}
+
 // sameRun does it for one table, or from the menu on.
 func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
 	type frame struct {
@@ -418,12 +451,16 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 		}
 		r := rand.New(rand.NewPCG(3, uint64(table)))
 		mem := make([]byte, len(m.Heap()))
+		moved := false // the menu frees memory in another order: a table after it is elsewhere
 		var screen *image.Paletted
 		m.OnFrame = func(m *dos.Machine) bool {
 			play(m, r)
 			copy(mem, m.Heap())
 			for _, s := range scratch {
 				clear(mem[s[0]:s[1]])
+			}
+			if moved = moved || table == 0 && m.Table() != 0; moved {
+				clear(mem)
 			}
 			var h maphash.Hash
 			h.SetSeed(seed)
@@ -489,7 +526,7 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 		states[f.state]++
 		return true
 	})
-	if !errors.Is(err, dos.ErrStopped) {
+	if !errors.Is(err, dos.ErrStopped) && !errors.Is(err, dos.ErrQuit) {
 		t.Fatal(err)
 	}
 }

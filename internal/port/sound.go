@@ -39,18 +39,21 @@ const (
 	drvJingle = 0x0A
 	drvEnd    = 0x0B
 	drvVolume = 0x0C
+	drvTicks  = 0x0D // since drvStart
 	drvFrame  = 0x0E // calls a routine once per frame,
 	drvScreen = 0x0F // another in the retrace,
 	drvEnded  = 0x11 // and one when a jingle has ended
 	drvBusy   = 0x12
 )
 
-func (g *Game) driver(function uint32) {
+func (g *Game) driver(function uint32) { g.driverAt(driverEntry, function) }
+
+func (g *Game) driverAt(entry, function uint32) {
 	c := g.c
 	c.EAX = function
 	c.Push(uint32(c.CS))
 	c.Push(0)
-	c.CallFar(c.CSB + driverEntry)
+	c.CallFar(c.CSB + entry)
 }
 
 // paused does what the driver must not disturb.
@@ -176,11 +179,10 @@ func cdFrame(place uint32) uint32 {
 	return (place>>16*60+place>>8&0xFF)*framesSecond + place&0xFF
 }
 
-// playTrack plays one of the CD and sets when it ends (9D83h).
-func (g *Game) playTrack(track uint32) {
+// startTrack plays one of the CD, and gives its length in the CD's frames
+// (35DDCh).
+func (g *Game) startTrack(track uint32) uint32 {
 	const noEnd = 0x32200 // 3 minutes 34 seconds for the last track
-	g.p32(trackNow, track)
-	g.askCD(cdStop)
 	from, to := g.d32(cdTracks+4*track), g.d32(cdTracks+4*track+4)
 	count := cdFrame(noEnd)
 	if int32(to) >= 0 {
@@ -189,6 +191,14 @@ func (g *Game) playTrack(track uint32) {
 	g.p32(cdPlayFrom, from)
 	g.p32(cdPlayCount, count)
 	g.askCD(cdPlay)
+	return count
+}
+
+// playTrack plays one for a table and sets when it ends (9D83h).
+func (g *Game) playTrack(track uint32) {
+	g.p32(trackNow, track)
+	g.askCD(cdStop)
+	count := g.startTrack(track)
 	if g.d8(g.vars()+musicLevel)&endsAlone != 0 {
 		g.p32(trackFrames, uint32(uint64(count)*uint64(g.d16(refresh))/framesSecond))
 	}

@@ -18,7 +18,8 @@ type Game struct {
 	c   *x86.CPU
 	mem []byte // from the start of the program's data segment
 
-	ballDots [4][]dot // the pictures of the tables' balls
+	ballDots [4][]dot   // the pictures of the tables' balls
+	pages    []menuPage // of the menu, while it runs
 }
 
 // Install puts the routines of this package in place of their translations.
@@ -31,6 +32,7 @@ func Install(c *x86.CPU, base uint32) *Game {
 	}
 	for addr, f := range map[uint32]func(){
 		onFrame: g.countFrame, onRetrace: g.moveScreen, onJingleEnd: func() { g.p8(jingleEnded, 0xFF) },
+		menuOnFrame: g.countMenuFrame, menuOnRetrace: g.moveMenuScreen,
 	} {
 		c.Funcs[addr] = func() { f(); c.RetFar() }
 	}
@@ -52,6 +54,7 @@ type Routine struct {
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
 	list := []Routine{
+		{Addr: 0x04CFB, Name: "menu", Run: func() { g.c.SetAL(g.menu()) }, Waits: true},
 		{Addr: 0x0A323, Name: "playTable", Run: func() { g.playTable(g.c.AL()) }, Waits: true},
 		{Addr: 0x1023E, Name: "moveBalls", Run: g.moveBalls},
 		{Addr: 0x104A5, Name: "flipperSounds", Run: g.flipperSounds},
