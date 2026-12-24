@@ -1,7 +1,7 @@
 """Run the original ILLUSION.386 headless in an x86 emulator.
 
 Usage: python3 oracle.py GAMEDIR TABLE FRAMES [--keys SPEC] [--shots LIST]
-                         [--dump OUT] [--out DIR] [--log]
+                         [--dump OUT] [--mem FRAME:FILE] [--out DIR] [--log]
 
 GAMEDIR is the folder pmax.py made, TABLE is 1 to 4. The program runs on
 unicorn in 32-bit protected mode with the few pMAX services it uses: memory
@@ -17,7 +17,8 @@ sound driver itself is an empty routine whose calls can be logged.
               the game's own keyboard interrupt handler
 --shots LIST  comma list of frames to save as DIR/shot_FRAME.png
 --dump OUT    after every frame append a JSON line with the register cells
-              and a CRC-32 of the game state (A5, 2E00h bytes)
+              and the CRC-32 of the memory, the video memory and the palette
+--mem F:FILE  save the memory at frame F
 --log         print the pMAX and sound driver calls
 
 Its output holds the game's own data and stays in build/.
@@ -42,7 +43,6 @@ BASE = 0x200000           # the program's image; CS and DS start here
 STACK = 0x1F0000
 HEAP = 0x400000
 CS, DS, FLAT, STACK_SEL, LOW_SEL, VIDEO_SEL = 0x08, 0x10, 0x18, 0x20, 0x28, 0x30
-STATE = 0x2E00
 
 AFTER_SETUP = 0x335       # call of the intro
 MENU_DONE = 0x33F         # AL = table chosen in the menu, 0 to 3
@@ -373,6 +373,7 @@ def main():
     p.add_argument('--keys', default='')
     p.add_argument('--shots', default='')
     p.add_argument('--dump')
+    p.add_argument('--mem', default='')
     p.add_argument('--out', default='build')
     p.add_argument('--log', action='store_true')
     o = p.parse_args()
@@ -381,6 +382,7 @@ def main():
         f, c, d = k.split(':')
         keys.append((int(f), int(c, 0), d == '1'))
     m = Machine(o.game, o.table, keys, o.log)
+    mem_frame, _, mem_file = o.mem.partition(':')
     shots = {int(x) for x in o.shots.split(',') if x}
     dump = open(o.dump, 'w') if o.dump else None
     os.makedirs(o.out, exist_ok=True)
@@ -389,9 +391,12 @@ def main():
         if m.frame in shots:
             m.vga.save(os.path.join(o.out, 'shot_%d.png' % m.frame))
         if dump:
-            state = m.mem(m.u32(0x14), STATE)
-            dump.write(json.dumps(dict(frame=m.frame, crc='%08x' % zlib.crc32(state),
-                                       cells=m.mem(0, 64).hex())) + '\n')
+            dump.write(json.dumps(dict(
+                frame=m.frame, mem='%08x' % zlib.crc32(m.mem(0, m.heap - BASE)),
+                video='%08x' % zlib.crc32(b''.join(m.vga.planes)),
+                dac='%08x' % zlib.crc32(m.vga.dac), cells=m.mem(0, 64).hex())) + '\n')
+        if str(m.frame) == mem_frame:
+            open(mem_file, 'wb').write(m.mem(0, m.heap - BASE))
     m.on_frame = each
     try:
         m.run(o.frames)

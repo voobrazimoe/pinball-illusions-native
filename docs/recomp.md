@@ -1,0 +1,37 @@
+# The translation
+
+`tools/x86go.py` turns the original's code into Go, instruction by
+instruction. That is the scaffold of the port: hand-written routines replace
+the translated ones one at a time, and each can be checked against the
+routine it replaces. The generated Go is made from your own copy, lives in
+`build/gen` and never goes into the repository.
+
+    python3 tools/x86go.py game build/gen
+    go build -tags recomp -o build/pirecomp ./cmd/pirecomp
+    build/pirecomp -game game -table 1 -frames 400 -keys 100:0x3b:1,104:0x3b:0 -shots 399
+
+`game` is the folder `tools/pmax.py` made. The keys and the dump are those of
+[the oracle](oracle.md).
+
+- Each routine becomes a Go method with all the code its jumps reach. Which
+  addresses are routines comes from `dis32.py`: calls, addresses held in code
+  and data, and the 68000 program's tables of word offsets. A call to an
+  address it missed stops with "no routine at"; add it to `hints/`.
+- `internal/x86` is the processor: registers, flags, selectors, memory.
+- `internal/dos` is what the program ran on: pMAX, ports, the frame wait. It
+  lays out memory like the oracle, so whole memory images can be compared.
+- `internal/vga` is the video card.
+- The table modules are loaded where there is room, so their routines are
+  registered when the game loads the file.
+
+## Checking it
+
+    python3 tools/compare.py game --frames 5000
+
+plays all four tables with random keys in both and compares, after every
+frame, all of the program's memory, the video memory and the palette. They
+are the same over 5000 frames on each table, two of them with two players.
+
+This covers play and the attract mode in the default video mode. The intro,
+the table menu, the options, the other video modes, sound and CD music are
+not part of it yet.

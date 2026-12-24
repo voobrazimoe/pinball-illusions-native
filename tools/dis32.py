@@ -44,6 +44,8 @@ class Image:
         self.insns = {}
         self.owner = {}
         self.labels = set()
+        self.starts = set()     # labels that something other than a jump names
+        self.tables = {}        # code addresses by the address of their table
         self.refused = {}
         self.nocode = []
 
@@ -140,10 +142,12 @@ def add(image, start, strict=True):
         return False
     if start in image.insns:
         image.labels.add(start)
+        image.starts.add(start)
         return False
     r = flow(image, start, strict)
     if r is None:
         return False
+    image.starts.add(start)
     image.insns.update(r[0])
     image.owner.update(r[1])
     image.labels |= r[2]
@@ -164,8 +168,38 @@ def table_at(image, a):
     return out
 
 
+def offsets_at(image, t, stride=2):
+    """Code addresses in the table at t: every stride bytes a word that
+    counts from t itself. The table ends where the first routine starts."""
+    out, a, end = [], t, len(image.img)
+    while a + 2 <= end and a not in image.owner:
+        v = t + struct.unpack_from('<h', image.img, a)[0]
+        if not 0 <= v < len(image.img) or (
+                v not in image.insns and flow(image, v, True) is None):
+            break
+        out.append(v)
+        if v > t:
+            end = min(end, v)
+        a += stride
+    return out
+
+
+def offset_tables(image):
+    """Tables of the 68000's jmp table(pc,dn.w): lea r,[x+table], call or jmp r."""
+    got = []
+    order = sorted(image.insns)
+    for a, b in zip(order, order[1:]):
+        i, j = image.insns[a], image.insns[b]
+        if i.mnem == 'lea' and j.mnem in ('call', 'jmp') and i.mem and i.mem[1] \
+                and not i.mem[2] and i.ops.split(',')[0] == j.ops \
+                and i.mem[0] < len(image.img):
+            t = image.tables.get(i.mem[0]) or offsets_at(image, i.mem[0])
+            image.tables[i.mem[0]] = t
+            got += [v for v in t if add(image, v)]
+    return got
+
+
 def scan(image, hints=(), guess=True):
-    image.tables = {}
     for a in list(image.entries) + list(hints):
         add(image, a, False)
     done = set()
@@ -265,8 +299,9 @@ def gaps(image):
 
 
 def read_hints(path):
-    """entry ADDR; data FROM TO; name ADDR label ; comment; var ADDR label ; comment"""
-    h = dict(entry=[], data=[], name={}, var={})
+    """entry ADDR; data FROM TO; table ADDR STRIDE (see offsets_at);
+    name ADDR label ; comment; var ADDR label ; comment"""
+    h = dict(entry=[], data=[], table=[], name={}, var={})
     for line in open(path) if os.path.exists(path) else []:
         body, _, comment = line.split('#')[0].partition(';')
         p = body.split()
@@ -276,6 +311,8 @@ def read_hints(path):
             h['entry'].append(int(p[1], 16))
         elif p[0] == 'data':
             h['data'].append((int(p[1], 16), int(p[2], 16)))
+        elif p[0] == 'table':
+            h['table'].append((int(p[1], 16), int(p[2])))
         elif p[0] in ('name', 'var'):
             h[p[0]][int(p[1], 16)] = (p[2], comment.strip())
         else:
@@ -286,12 +323,16 @@ def read_hints(path):
 def find(image, hints):
     """All the code: the hints first, then every guess until none is left.
     Returns how many routines each kind of guess found."""
-    image.nocode = hints['data']
+    image.nocode = list(hints['data'])
     entries = hints['entry'] + sorted(hints['name'])
+    for t, stride in hints['table']:
+        image.tables[t] = offsets_at(image, t, stride)
+        image.nocode.append((t, t + stride * len(image.tables[t])))
+        entries += image.tables[t]
     scan(image, entries)
     count = {}
     while True:
-        for guess in (sweep, cells, pointers):
+        for guess in (offset_tables, sweep, cells, pointers):
             got = guess(image)
             if got:
                 count[guess.__name__] = count.get(guess.__name__, []) + got

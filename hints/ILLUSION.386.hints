@@ -11,7 +11,8 @@ data 5289 61D9
 data 7ABC 90DC
 data BBA3 101F3
 data 10594 10754
-data 1183F 1187F
+data 1183F 1187F  # word table of routines, from its own address
+entry 11804       # the empty entry of that table: the call returns twice
 data 11AE9 11BE9
 data 15212 15300
 data 168C9 174B1
@@ -20,7 +21,12 @@ data 1765F 2600D
 data 283BE 28C45
 data 32DE3 32F16
 data 33068 35B0D
-data 35E94 3D320
+data 35E94 36320
+entry 36320       # drawing the ball, one routine per table, from the pointers at 26957
+entry 37F20
+entry 39B20
+entry 3B720
+entry 3C5A0
 data 3D409 441F2
 data 44201 46480
 data 433E 434C
@@ -34,3 +40,10 @@ entry 29980
 data 29908 2994A
 data 174B1 174C7
 data 441F2 44201
+# Tables of routines, as word offsets from the table.
+table 2C3DD 2
+table 2C8BC 2
+table 300B9 2
+table 308C7 2
+table 2D193 4       # event commands: offset and length of the command
+table 2F625 4       # animation commands, the same

@@ -1,0 +1,216 @@
+// Package vga is the part of a VGA card the game uses: four planes, the
+// write and read modes, the palette, the display start and the split screen.
+// tools/vga.py is the same card for the oracle.
+package vga
+
+import (
+	"image"
+	"image/color"
+)
+
+type VGA struct {
+	Planes [4][0x10000]byte
+	DAC    [768]byte // 6 bits each
+
+	latch              [4]byte
+	seq                [8]byte
+	gfx                [16]byte
+	crtc, attr         [32]byte
+	seqAt, gfxAt, crAt byte
+	attrAt             byte
+	attrData           bool
+	dacWrite, dacRead  int
+	misc, status       byte
+}
+
+func New() *VGA {
+	v := &VGA{}
+	v.BIOSMode(0x13)
+	return v
+}
+
+// BIOSMode is int 10h AH=0; bit 7 of the mode keeps the memory.
+func (v *VGA) BIOSMode(ax uint16) {
+	if ax>>8 != 0 {
+		return
+	}
+	v.seq[2], v.seq[4] = 15, 6
+	if ax&0x7F == 0x13 {
+		v.seq[4] = 0x0E
+	}
+	v.gfx[1], v.gfx[3], v.gfx[4], v.gfx[5], v.gfx[8] = 0, 0, 0, 0x40, 0xFF
+	copy(v.crtc[:], []byte{0x5F, 0x4F, 0x50, 0x82, 0x54, 0x80, 0xBF, 0x1F, 0, 0x41, 0, 0, 0, 0, 0, 0,
+		0x9C, 0x8E, 0x8F, 0x28, 0x40, 0x96, 0xB9, 0xA3, 0xFF})
+	v.attr[0x13] = 0
+	if ax&0x80 == 0 {
+		v.Planes = [4][0x10000]byte{}
+	}
+}
+
+func (v *VGA) Out(port uint16, b byte) {
+	switch port {
+	case 0x3C0:
+		if v.attrData {
+			v.attr[v.attrAt&31] = b
+		} else {
+			v.attrAt = b
+		}
+		v.attrData = !v.attrData
+	case 0x3C2:
+		v.misc = b
+	case 0x3C4:
+		v.seqAt = b
+	case 0x3CE:
+		v.gfxAt = b
+	case 0x3D4:
+		v.crAt = b
+	case 0x3C5:
+		if int(v.seqAt) < len(v.seq) {
+			v.seq[v.seqAt] = b
+		}
+	case 0x3CF:
+		if int(v.gfxAt) < len(v.gfx) {
+			v.gfx[v.gfxAt] = b
+		}
+	case 0x3D5:
+		locked := v.crAt < 7 && v.crtc[0x11]&0x80 != 0
+		if int(v.crAt) < len(v.crtc) && !locked {
+			v.crtc[v.crAt] = b
+		}
+	case 0x3C7:
+		v.dacRead = int(b) * 3
+	case 0x3C8:
+		v.dacWrite = int(b) * 3
+	case 0x3C9:
+		v.DAC[v.dacWrite%768] = b & 63
+		v.dacWrite++
+	}
+}
+
+func (v *VGA) In(port uint16) byte {
+	switch port {
+	case 0x3C1:
+		return v.attr[v.attrAt&31]
+	case 0x3C4:
+		return v.seqAt
+	case 0x3CE:
+		return v.gfxAt
+	case 0x3D4:
+		return v.crAt
+	case 0x3C5:
+		return v.seq[int(v.seqAt)%len(v.seq)]
+	case 0x3CF:
+		return v.gfx[int(v.gfxAt)%len(v.gfx)]
+	case 0x3D5:
+		return v.crtc[int(v.crAt)%len(v.crtc)]
+	case 0x3C9:
+		b := v.DAC[v.dacRead%768]
+		v.dacRead++
+		return b
+	case 0x3CC:
+		return v.misc
+	case 0x3DA: // both retraces go on and off with every read
+		v.attrData = false
+		v.status ^= 9
+		return v.status
+	}
+	return 0
+}
+
+// Refresh is the number of frames per second: the sync polarity tells 480
+// lines from the rest.
+func (v *VGA) Refresh() int {
+	if v.misc&0xC0 == 0xC0 {
+		return 60
+	}
+	return 70
+}
+
+func (v *VGA) Write(a uint16, b byte) {
+	if v.seq[4]&8 != 0 {
+		v.Planes[a&3][a&0xFFFC] = b
+		return
+	}
+	mode := v.gfx[5] & 3
+	for p := range v.Planes {
+		if v.seq[2]>>p&1 == 0 {
+			continue
+		}
+		l, x, m := v.latch[p], b, v.gfx[8]
+		switch mode {
+		case 1:
+			v.Planes[p][a] = l
+			continue
+		case 0:
+			if v.gfx[1]>>p&1 != 0 {
+				x = -(v.gfx[0] >> p & 1)
+			}
+		case 2:
+			x = -(b >> p & 1)
+		case 3:
+			x, m = -(v.gfx[0] >> p & 1), m&b
+		}
+		switch v.gfx[3] >> 3 & 3 {
+		case 1:
+			x &= l
+		case 2:
+			x |= l
+		case 3:
+			x ^= l
+		}
+		v.Planes[p][a] = x&m | l&^m
+	}
+}
+
+func (v *VGA) Read(a uint16) byte {
+	if v.seq[4]&8 != 0 {
+		return v.Planes[a&3][a&0xFFFC]
+	}
+	for p := range v.latch {
+		v.latch[p] = v.Planes[p][a]
+	}
+	return v.latch[v.gfx[4]&3]
+}
+
+// Picture draws the 256-color screen into img, which it allocates or
+// resizes as needed, and returns it.
+func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
+	c := &v.crtc
+	over, rep := int(c[7]), int(c[9]&31)+1
+	width := (int(c[1]) + 1) * 4
+	height := (int(c[0x12]) | over&2<<7 | over&0x40<<3) + 1
+	height = height / rep >> (c[9] >> 7)
+	split := int(c[0x18]) | over&0x10<<4 | int(c[9]&0x40)<<3
+	pitch, start := int(c[0x13])*2, int(c[0x0C])<<8|int(c[0x0D])
+	chained := v.seq[4]&8 != 0
+	if chained {
+		pitch, start = pitch*4, start*4
+	}
+	if img == nil || img.Rect.Dx() != width || img.Rect.Dy() != height {
+		img = image.NewPaletted(image.Rect(0, 0, width, height), make(color.Palette, 256))
+	}
+	for i := range 256 {
+		d := v.DAC[i*3 : i*3+3]
+		img.Palette[i] = color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
+	}
+	pan := int(v.attr[0x13] >> 1 & 3)
+	for y := range height {
+		row, shift := start+y*pitch, pan
+		if y*rep > split {
+			row = (y - split/rep - 1) * pitch
+			if v.attr[0x10]&0x20 != 0 {
+				shift = 0
+			}
+		}
+		line := img.Pix[y*img.Stride:][:width]
+		for x := range line {
+			k := x + shift
+			if chained {
+				line[x] = v.Planes[k&3][(row+k)&0xFFFC]
+			} else {
+				line[x] = v.Planes[k&3][(row+k>>2)&0xFFFF]
+			}
+		}
+	}
+	return img
+}

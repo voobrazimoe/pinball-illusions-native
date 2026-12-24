@@ -9,3 +9,5 @@ The game files are not included and never will be. You need your own copy.
   rebuilt byte for byte.
 - [Reference runs](docs/oracle.md): the original in an emulator, to check the
   port against.
+- [The translation](docs/recomp.md): the original's code turned into Go, the
+  start of the port.

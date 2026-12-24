@@ -17,11 +17,11 @@ five programs rebuild byte for byte:
 
 | Program | Instructions | Bytes of code |
 | --- | --- | --- |
-| ILLUSION.386 | 25453 | 96611 |
+| ILLUSION.386 | 30752 | 125208 |
 | T001.BPC (Law 'n Justice) | 955 | 3465 |
 | T002.BPC (Babewatch) | 648 | 2485 |
 | T003.BPC (Extreme Sports) | 399 | 1450 |
-| T004.BPC (The Vikings) | 1565 | 6221 |
+| T004.BPC (The Vikings) | 1561 | 6213 |
 
 The rest of the images is data, written as `db`. A rebuild proves the bytes,
 not that every routine was found: a routine the scan missed would still be
@@ -35,10 +35,11 @@ everything reachable from it decodes cleanly:
 
 - code right after the end of other code;
 - code that loads or stores a 68000 register cell;
-- code addresses held in data (in a table module the `.REL` file lists them).
+- code addresses held in data (in a table module the `.REL` file lists them);
+- tables of word offsets, the 68000's way to jump by number.
 
 `hints/NAME.hints` corrects the guesses: `entry ADDR`, `data FROM TO`,
-`name ADDR label ; comment`, `var ADDR label ; comment`.
+`table ADDR STRIDE`, `name ADDR label ; comment`, `var ADDR label ; comment`.
 
 ## Translated 68000 code
 
@@ -54,3 +55,8 @@ original in half the size, so that is where to read a routine first.
 `tools/hunk.py` reads its hunks. `hints/amiga.map` pairs the routines: from
 27980h on, the DOS engine keeps the order of the Amiga source. The DOS
 program stays the reference for behaviour, and the only one for The Vikings.
+
+Two routines run small programs from the table data: 2CF20 and 2D16F the
+events of a table, 2F4AB the animations of the dot matrix display. Their
+command tables at 2D193 (31 commands) and 2F625 (26) hold a word offset to
+the command's routine and the length of the command.
