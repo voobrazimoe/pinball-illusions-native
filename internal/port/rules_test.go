@@ -164,6 +164,7 @@ func TestRules(t *testing.T) {
 				return true
 			}
 			k := newChecker(m)
+			k.ignoreGames(table)
 			r := &rules{mem: k.mem, seen: map[uint32]bool{}}
 			v := r.d32(0x14)
 			b := r.d32(v + 0x1046)

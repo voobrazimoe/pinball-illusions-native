@@ -20,6 +20,20 @@ var gameScratch = map[int][][2]uint32{
 	4: {{0x97E4, 0x97E5}, {0x9874, 0x9878}, {0xB1E7, 0xB1F7}},
 }
 
+// moduleAt is where the table's module lies.
+func moduleAt(mem []byte) uint32 {
+	get := func(a uint32) uint32 { return binary.LittleEndian.Uint32(mem[a:]) }
+	return get(get(0x14)+0x2946) - 0xB5
+}
+
+// ignoreGames leaves out what only the translation of the games keeps.
+func (k *checker) ignoreGames(table int) {
+	base := moduleAt(k.mem)
+	for _, s := range gameScratch[table] {
+		k.ignore = append(k.ignore, [2]uint32{base + s[0], base + s[1]})
+	}
+}
+
 // TestVideoGames plays the games on the display, and sets up the tables, with
 // the bonus factors that players keep.
 func TestVideoGames(t *testing.T) {
@@ -32,17 +46,12 @@ func TestVideoGames(t *testing.T) {
 				return true
 			}
 			k := newChecker(m)
+			k.ignoreGames(table)
 			r := &rules{mem: k.mem, seen: map[uint32]bool{}}
 			by := map[string]port.Routine{}
-			var base uint32
+			base := moduleAt(k.mem)
 			for _, x := range g.TableRoutines() {
 				by[x.Name] = x
-				if x.Name == "countTable" {
-					base = x.Addr - map[int]uint32{1: 0x37AD, 2: 0x381D, 3: 0x370D, 4: 0x36D1}[table]
-					for _, s := range gameScratch[table] {
-						k.ignore = append(k.ignore, [2]uint32{base + s[0], base + s[1]})
-					}
-				}
 			}
 			if len(by) == 0 {
 				t.Fatal("no routines")

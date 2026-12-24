@@ -146,6 +146,7 @@ func TestPlay(t *testing.T) {
 			play(m, r)
 			if k == nil && m.Frame >= 300 && m.State() == 4 {
 				k = newChecker(m)
+				k.ignoreGames(table)
 				for _, r := range g.Routines() {
 					if r.Name != "moveBalls" && !r.Waits { // or they would hide the others
 						m.C.Ports[r.Addr] = func() { k.compare(r) }
@@ -279,7 +280,7 @@ func TestGames(t *testing.T) {
 			mem := m.Heap()
 			get := func(a uint32) uint32 { return binary.LittleEndian.Uint32(mem[a:]) }
 			v := get(0x14)
-			base := get(v+0x2946) - 0xB5
+			base := moduleAt(mem)
 			combos, factor := uint32(0), 2*r.IntN(6)
 			switch get(v+0x2926) - base {
 			case 0x37AD:
