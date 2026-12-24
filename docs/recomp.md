@@ -132,8 +132,8 @@ says. Space skips the intro and the credits. In the menu the cursor keys and
 Enter pick a table or its information, and Esc quits.
 On a table, Enter starts a game, and adds a player until the first ball is
 launched, as in Pinball Fantasies. F1 to F8 set the number of players. Shift are the
-flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
-table, Esc and then Y leaves it for the menu. As in the original, the
+flippers, Down the plunger, Space a nudge, P pauses, Esc and then Y
+leaves it for the menu. As in the original, the
 plunger always launches at once and with the same force. A ball lost soon
 after the launch comes back once by itself.
 

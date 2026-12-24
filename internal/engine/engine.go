@@ -37,7 +37,6 @@ const (
 // DOS make codes. The tables read Shift, Ctrl and Alt for the flippers,
 // Enter for the plunger and Space for a nudge.
 const (
-	keyTab   = 0x0F
 	keyEnter = 0x1C
 	keyJoin  = 0x9C // Enter of the number pad
 	keyLeft  = 0x2A

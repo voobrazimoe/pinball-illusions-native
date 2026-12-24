@@ -68,7 +68,9 @@ func TestPlay(t *testing.T) {
 			t.Fatal("the game runs while suspended")
 		}
 		e.Resume(ns)
-		e.Key(keyTab)
+		if err := e.launch(Start{Table: int(table+1)%TableCount + 1}, ns); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if want := 4 * 640 * SampleRate / 70.086 * 4; float64(bytes) < want*0.99 || float64(bytes) > want*1.01 {
 		t.Fatalf("%d bytes of sound, want about %.0f", bytes, want)

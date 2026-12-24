@@ -53,7 +53,7 @@ func run() error {
 		return err
 	}
 	desktop.Title = "Pinball Illusions"
-	desktop.TabKey = 0x0F // Tab: next table
+	desktop.TabKey = 0x0F // for the menu's hidden greetings
 	desktop.LogicalSize = engine.Shape
 	o := desktop.Options{Clock: clock, Duration: *duration}
 	o.LoadFullscreen = func() (bool, error) { return settings.LoadFullscreen(dir) }

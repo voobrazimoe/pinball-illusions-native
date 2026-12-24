@@ -29,9 +29,8 @@ func (e *Engine) hold(k uint8, down bool) {
 	e.m.Key(k, down)
 }
 
-// Key presses a DOS make code for a few frames. On a table, Tab goes to the
-// next one. F10 opens the options, but not during a game, which it would end.
-// Enter starts a game, and adds a player until the first ball is launched, as
+// Key presses a DOS make code for a few frames. F10 opens the options, but not
+// during a game, which it would end. Enter starts a game, and adds a player until the first ball is launched, as
 // in Pinball Fantasies; the original has the number pad's for that, and
 // launches with this one, which is left for the later balls.
 func (e *Engine) Key(code uint8) {
@@ -47,8 +46,6 @@ func (e *Engine) Key(code uint8) {
 	}
 	table := e.m.Table()
 	switch {
-	case code == keyTab && table != 0:
-		e.failed = e.launch(Start{Table: table%TableCount + 1}, e.now)
 	case code == keyF10:
 		if m := e.State().Mode; m != modePlaying && m != modeOptions {
 			e.failed = e.launch(Start{Options: true}, e.now)
