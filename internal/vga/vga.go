@@ -10,6 +10,7 @@ import (
 
 type VGA struct {
 	Planes [4][0x10000]byte
+	Text   []byte    // the memory at B8000 for text mode
 	DAC    [768]byte // 6 bits each
 
 	latch              [4]byte
@@ -21,6 +22,7 @@ type VGA struct {
 	attrData           bool
 	dacWrite, dacRead  int
 	misc, status       byte
+	mode               byte
 }
 
 func New() *VGA {
@@ -34,6 +36,7 @@ func (v *VGA) BIOSMode(ax uint16) {
 	if ax>>8 != 0 {
 		return
 	}
+	v.mode, v.misc = uint8(ax&0x7F), 0x63
 	v.seq[2], v.seq[4] = 15, 6
 	if ax&0x7F == 0x13 {
 		v.seq[4] = 0x0E
@@ -42,6 +45,21 @@ func (v *VGA) BIOSMode(ax uint16) {
 	copy(v.crtc[:], []byte{0x5F, 0x4F, 0x50, 0x82, 0x54, 0x80, 0xBF, 0x1F, 0, 0x41, 0, 0, 0, 0, 0, 0,
 		0x9C, 0x8E, 0x8F, 0x28, 0x40, 0x96, 0xB9, 0xA3, 0xFF})
 	v.attr[0x13] = 0
+	if ax&0x7F == 0x0D { // 320x200 in 16 colors
+		v.gfx[5] = 0
+		copy(v.crtc[:], []byte{0x2D, 0x27, 0x28, 0x90, 0x2B, 0x80, 0xBF, 0x1F, 0, 0xC0, 0, 0, 0, 0, 0, 0,
+			0x9C, 0x8E, 0x8F, 0x14, 0, 0x96, 0xB9, 0xE3, 0xFF})
+		copy(v.attr[:], []byte{0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23, 1, 0, 15})
+	}
+	if v.Height() != 0 {
+		v.misc, v.seq[4] = 0xE3, 0x0E
+		copy(v.crtc[:], []byte{0xC3, 0x9F, 0xA0, 0x86, 0xA4, 0, 0x0B, 0x3E, 0, 0x40, 0, 0, 0, 0, 0, 0,
+			0xEA, 0x8C, 0xDF, 0x50, 0x60, 0xE7, 4, 0xE3, 0xFF})
+		if v.mode == mode800 {
+			copy(v.crtc[:], []byte{3, 0xC7, 0xC8, 0x86, 0xD2, 0x1A, 0x72, 0xF0, 0, 0x60, 0, 0, 0, 0, 0, 0,
+				0x58, 0x8C, 0x57, 0x64, 0x60, 0x58, 0x72, 0xE3, 0xFF})
+		}
+	}
 	if ax&0x80 == 0 {
 		v.Planes = [4][0x10000]byte{}
 	}
@@ -172,14 +190,42 @@ func (v *VGA) Read(a uint16) byte {
 	return v.latch[v.gfx[4]&3]
 }
 
-// Picture draws the 256-color screen into img, which it allocates or
+// The card's own modes for 640x480 and 800x600 in 256 colors. The game looks
+// for them by trying each mode number.
+const (
+	mode640 = 0x2E
+	mode800 = 0x30
+)
+
+// Height is the code int 10h AH=1Bh has for the lines of such a mode, or 0.
+func (v *VGA) Height() uint8 {
+	switch v.mode {
+	case mode640:
+		return 3
+	case mode800:
+		return 5
+	}
+	return 0
+}
+
+// Mode is the BIOS mode that was set last.
+func (v *VGA) Mode() uint8 { return v.mode }
+
+// Picture draws the screen into img, which it allocates or
 // resizes as needed, and returns it.
 func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
+	if v.mode == TextMode {
+		return v.text(img)
+	}
 	c := &v.crtc
-	over, rep := int(c[7]), int(c[9]&31)+1
+	over, rep := int(c[7]), (int(c[9]&31)+1)<<(c[9]>>7)
+	planar := v.gfx[5]&0x40 == 0 // 16 colors, 8 pixels to a byte
 	width := (int(c[1]) + 1) * 4
+	if planar {
+		width *= 2
+	}
 	height := (int(c[0x12]) | over&2<<7 | over&0x40<<3) + 1
-	height = height / rep >> (c[9] >> 7)
+	height /= rep
 	split := int(c[0x18]) | over&0x10<<4 | int(c[9]&0x40)<<3
 	pitch, start := int(c[0x13])*2, int(c[0x0C])<<8|int(c[0x0D])
 	chained := v.seq[4]&8 != 0
@@ -194,6 +240,9 @@ func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
 		img.Palette[i] = color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
 	}
 	pan := int(v.attr[0x13] >> 1 & 3)
+	if planar {
+		pan = int(v.attr[0x13] & 7)
+	}
 	for y := range height {
 		row, shift := start+y*pitch, pan
 		if y*rep > split {
@@ -205,7 +254,13 @@ func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
 		line := img.Pix[y*img.Stride:][:width]
 		for x := range line {
 			k := x + shift
-			if chained {
+			if planar {
+				at, bit, i := (row+k>>3)&0xFFFF, 7-k&7, byte(0)
+				for p := range v.Planes {
+					i |= v.Planes[p][at] >> bit & 1 << p
+				}
+				line[x] = v.attr[i&v.attr[0x12]] & 63
+			} else if chained {
 				line[x] = v.Planes[k&3][(row+k)&0xFFFC]
 			} else {
 				line[x] = v.Planes[k&3][(row+k>>2)&0xFFFF]

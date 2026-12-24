@@ -12,11 +12,6 @@ import (
 )
 
 const (
-	// dataSectors is a length for the CD's data track; the game never asks.
-	dataSectors = 20000
-
-	cdTracks = 0x35F1B // Red Book start by track number, 4 bytes each
-
 	// the music that the game asks for, a word each
 	musicTrack = 0xF5BE // CD track, 0 for none
 	musicKind  = 0xF5C2 // below 0 music, above 0 a jingle, 0 nothing
@@ -103,16 +98,6 @@ func (a *Audio) Render(n int) []byte {
 		binary.LittleEndian.PutUint16(out[i:], uint16(int16(max(-32768, min(s, 32767)))))
 	}
 	return out
-}
-
-// tracks fills in the table of CD tracks, which the game reads from the disc
-// before the intro.
-func (a *Audio) tracks(m *Machine) {
-	d := a.cd.Disc()
-	for _, t := range d.Tracks {
-		m.put32(cdTracks+4*uint32(t.Number), cdaudio.RedBook(t.Start))
-		m.put32(cdTracks+4*uint32(t.Number+1), cdaudio.RedBook(t.Start+t.Sectors))
-	}
 }
 
 func (a *Audio) has(track uint16) bool {
@@ -217,11 +202,9 @@ func (a *Audio) call(m *Machine) {
 	}
 }
 
-// mscdex answers a request to the CD's driver, int 2Fh AX=1510h. The game
-// has put it, with its data, at the start of the real-mode buffer.
-func (a *Audio) mscdex(m *Machine) {
-	r := m.C.Mem[lowMem:]
-	status := uint16(0x100) // done
+// request does what the program asks of the CD, with the request at the start
+// of r, and tells whether a track plays.
+func (a *Audio) request(r []byte) bool {
 	switch r[2] {
 	case 0x0C: // control
 		at := binary.LittleEndian.Uint16(r[0x0E:])
@@ -230,16 +213,16 @@ func (a *Audio) mscdex(m *Machine) {
 		}
 	case 0x84: // play
 		start, count := binary.LittleEndian.Uint32(r[0x0E:]), int32(binary.LittleEndian.Uint32(r[0x12:]))
+		if !a.HasCD() {
+			break
+		}
 		if err := a.cd.Play(cdaudio.HSG(start), int(count)); err != nil {
 			fmt.Fprintln(os.Stderr, "CD music:", err)
 		}
 	case 0x85:
 		a.cd.Stop()
 	}
-	if a.cd.Playing() {
-		status |= 0x200
-	}
-	binary.LittleEndian.PutUint16(r[3:], status)
+	return a.cd.Playing()
 }
 
 // Track is the CD track that is heard, 0 for none.

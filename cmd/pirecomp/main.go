@@ -7,6 +7,7 @@ package main
 import (
 	"bufio"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -51,10 +52,12 @@ func parseKeys(s string) (keys []key, err error) {
 func main() {
 	log.SetFlags(0)
 	game := flag.String("game", "game", "folder of the unpacked game")
-	table := flag.Int("table", 1, "table, 1 to 4")
+	table := flag.Int("table", 1, "table, 1 to 4, or 0 for the intro and menu")
 	frames := flag.Int("frames", 1000, "frames to run")
 	keySpec := flag.String("keys", "", "comma list of FRAME:SCANCODE:1|0, by frame")
 	dump := flag.String("dump", "", "file for a JSON line per frame")
+	args := flag.String("args", "", "command line, \" /O\" for the options screen")
+	record := flag.String("record", "", "saved options in hex, a byte each: balls, angle, scrolling, multiball, tilt, resolution")
 	shots := flag.String("shots", "", "comma list of frames to save as pictures")
 	mem := flag.String("mem", "", "FRAME:FILE, save the memory at a frame")
 	out := flag.String("out", "build", "folder for the pictures")
@@ -68,6 +71,10 @@ func main() {
 	}
 	m, err := dos.Load(*game, dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, *table)
 	if err != nil {
+		log.Fatal(err)
+	}
+	m.Args = *args
+	if m.Record, err = hex.DecodeString(*record); err != nil {
 		log.Fatal(err)
 	}
 	var w *bufio.Writer

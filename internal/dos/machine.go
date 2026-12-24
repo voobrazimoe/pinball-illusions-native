@@ -25,10 +25,15 @@ const (
 
 	selCode, selData, selFlat, selStack, selLow, selVideo = 0x08, 0x10, 0x18, 0x20, 0x28, 0x30
 	firstSelector                                         = 0x48
+	selectorCount                                         = 0x800
 
 	entry     = 0x2A3
-	menu      = 0x335 // the call of the intro and the table menu
+	intro     = 0x335 // the call of the intro, before that of the table menu
 	frameWait = 0x298BC
+	retrace   = 0x6E26 // the intro's wait for it
+	menuWait  = 0x25C6 // in the menu's wait for the frame callback
+
+	clock = 4200 // units of Machine.time in a second
 
 	// variables
 	frameDone  = 0xBAD1 // set by the frame callback
@@ -37,8 +42,18 @@ const (
 	lastKey    = 0xA016
 	lastKey2   = 0xCC2F
 	noKey      = 0xA2C7
+	menuFrames = 0x1548
+	menuKeys   = 0x340A // the menu's keyboard interrupt
+	menuCount  = 0x1903 // of keys, a byte
+	menuQueue  = 0x1906 // the last 16 of them
+	menuLast   = 0x1538 // the last four
 	gameState  = 0xCBCC
 )
+
+// RecordSize is the size of the record with the options and high scores: a byte
+// each for balls, angle, scrolling, multiball, tilt and resolution, the BIOS
+// mode for that, and 50 bytes for each table's scores.
+const RecordSize = 0x200
 
 // States of the game, the rows of its state table at BAD6h that are known.
 const (
@@ -69,21 +84,35 @@ type Machine struct {
 	Frame int
 	// OnFrame runs at the end of every game frame; false ends the run.
 	OnFrame func(*Machine) bool
+	// Args is the command line: " /O" shows the options before the intro,
+	// " /R" sets all of them back and clears the high scores.
+	Args string
+	// Record is the options and high scores that were saved, or empty, and
+	// Save gets them when the game saves them.
+	Record []byte
+	Save   func([]byte)
 
-	prog         Program
-	dir          string
-	table        int
-	heap         uint32
-	nextSelector uint16
-	vectors      map[byte]far
-	callbacks    map[uint32]far
-	timer        bool
-	audio        *Audio // nil for a silent machine
+	prog      Program
+	dir       string
+	table     int
+	heap      uint32
+	free      []block           // freed, below the heap's end
+	sizes     map[uint32]uint32 // of the blocks in use
+	selectors [selectorCount]bool
+	vectors   map[byte]far
+	scancode  uint8    // of port 60h
+	typed     []uint16 // keys for int 16h: scancode, character
+	time      int      // in 1/clock seconds
+	started   int      // when the sound driver was
+	callbacks map[uint32]far
+	timer     bool
+	audio     *Audio // nil for a silent machine
 }
 
-// Load reads the unpacked game in dir and prepares table (1 to 4).
+// Load reads the unpacked game in dir and prepares table (1 to 4), or for 0
+// the intro and the table menu.
 func Load(dir string, prog Program, table int) (*Machine, error) {
-	if table < 1 || table > len(prog.Modules) {
+	if table < 0 || table > len(prog.Modules) {
 		return nil, fmt.Errorf("no table %d", table)
 	}
 	d, err := os.ReadFile(filepath.Join(dir, "ILLUSION.386"))
@@ -99,7 +128,7 @@ func Load(dir string, prog Program, table int) (*Machine, error) {
 		return nil, errors.New("ILLUSION.386 is damaged")
 	}
 	m := &Machine{C: x86.New(memSize), VGA: vga.New(), prog: prog, dir: dir, table: table,
-		heap: heap, nextSelector: firstSelector,
+		heap: heap, sizes: map[uint32]uint32{},
 		vectors: map[byte]far{}, callbacks: map[uint32]far{}}
 	c := m.C
 	copy(c.Mem[Base:], d[header:header+size])
@@ -121,6 +150,9 @@ func Load(dir string, prog Program, table int) (*Machine, error) {
 	c.SetSS(selStack)
 	c.ESP = stack
 	c.Video = m.VGA
+	m.VGA.Text = c.Mem[0xB8000:][:vga.TextSize]
+	binary.LittleEndian.PutUint16(c.Mem[0x463:], 0x3D4) // BIOS: a color card
+	binary.LittleEndian.PutUint16(c.Mem[0x485:], 8)     // with a font 8 lines high
 	c.Int, c.In, c.Out, c.Hook = m.interrupt, m.in, m.out, m.hook
 	c.Funcs = map[uint32]func(){}
 	prog.Bind(c)
@@ -147,12 +179,18 @@ func (m *Machine) stop(format string, a ...any) { panic(exit{fmt.Errorf(format, 
 func (m *Machine) hook(addr uint32) bool {
 	c := m.C
 	switch addr {
-	case menu:
-		c.SetAL(uint8(m.table - 1))
-		if m.audio != nil {
-			m.audio.tracks(m)
+	case intro:
+		if m.table == 0 {
+			return false
 		}
+		c.SetAL(uint8(m.table - 1))
 		return true
+	case retrace:
+		m.endFrame()
+	case menuWait:
+		for m.get32(menuFrames) == c.EAX {
+			m.endFrame()
+		}
 	case startTrack:
 		return m.audio != nil && m.audio.first(m)
 	case musicFrame:
@@ -173,6 +211,7 @@ func (m *Machine) endFrame() {
 	if m.OnFrame != nil && !m.OnFrame(m) {
 		panic(exit{ErrStopped})
 	}
+	m.time += clock / m.VGA.Refresh()
 	m.Frame++
 	for _, f := range []uint32{0x0E, 0x0F} {
 		if a, ok := m.callbacks[f]; ok {
@@ -193,10 +232,30 @@ func (m *Machine) get32(a uint32) uint32    { return binary.LittleEndian.Uint32(
 func (m *Machine) put16(a uint32, v uint16) { binary.LittleEndian.PutUint16(m.C.Mem[Base+a:], v) }
 func (m *Machine) put32(a uint32, v uint32) { binary.LittleEndian.PutUint32(m.C.Mem[Base+a:], v) }
 
-// Key does what the game's keyboard interrupt (A076h) does with a key.
-// Extended keys have bit 7 set.
+// Key does what the keyboard interrupt of a table (A076h) or of the menu does
+// with a key. Extended keys have bit 7 set.
 func (m *Machine) Key(code uint8, down bool) {
 	mem := m.C.Mem[Base:]
+	m.scancode = code & 0x7F
+	if !down {
+		m.scancode |= 0x80
+	}
+	if m.VGA.Mode() == vga.TextMode {
+		if down {
+			char := map[uint8]uint16{0x01: 0x1B, 0x1C: '\r', 0x39: ' '}[code]
+			m.typed = append(m.typed, uint16(code&0x7F)<<8|char)
+		}
+		return
+	}
+	if m.vectors[1].off == menuKeys {
+		if down {
+			mem[menuQueue+int(mem[menuCount]&15)] = code & 0x7F
+			mem[menuCount]++
+			copy(mem[menuLast+1:menuLast+4], mem[menuLast:])
+			mem[menuLast] = code & 0x7F
+		}
+		return
+	}
 	if !down {
 		mem[keyState+int(code)], mem[noKey] = 0, 0xFF
 		return
@@ -221,6 +280,8 @@ func (m *Machine) in(port uint16) uint8 {
 			return uint8(n)
 		}
 		return uint8(n >> 8)
+	case port == 0x60:
+		return m.scancode
 	case port >= 0x3C0 && port <= 0x3DF:
 		return m.VGA.In(port)
 	}

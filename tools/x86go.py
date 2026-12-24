@@ -30,6 +30,8 @@ MODULES = ['T001', 'T002', 'T003', 'T004']
 
 # Where the host takes over: marks, and marks that may jump to a target.
 HOOKS = {0x298BC: None,   # the wait for the next frame
+         0x6E26: None,    # the intro's wait for the retrace
+         0x25C6: None,    # in the menu's wait for the next frame
          0x9DC7: None,    # the music's part of a frame
          0x9BE5: 0x9BEA,  # the call that starts the table's CD track
          0x335: 0x33F}    # the call of the intro and menu; after the choice

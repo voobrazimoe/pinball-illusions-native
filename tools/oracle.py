@@ -1,12 +1,14 @@
 """Run the original ILLUSION.386 headless in an x86 emulator.
 
-Usage: python3 oracle.py GAMEDIR TABLE FRAMES [--keys SPEC] [--shots LIST]
+Usage: python3 oracle.py GAMEDIR TABLE FRAMES [--keys SPEC] [--args TEXT]
+                         [--record HEX] [--shots LIST]
                          [--dump OUT] [--mem FRAME:FILE] [--out DIR] [--log]
 
-GAMEDIR is the folder pmax.py made, TABLE is 1 to 4. The program runs on
+GAMEDIR is the folder pmax.py made, TABLE is 1 to 4, or 0 for the intro and
+the table menu. The program runs on
 unicorn in 32-bit protected mode with the few pMAX services it uses: memory
 blocks and selectors (int 92h), selectors and interrupt vectors (int 93h),
-files of the archive (int 94h). The intro and the table menu are skipped.
+files of the archive (int 94h).
 
 One frame is one turn of the wait at the end of the frame routine (298BCh).
 There the oracle calls the two callbacks that the sound driver's timer runs
@@ -15,6 +17,9 @@ sound driver itself is an empty routine whose calls can be logged.
 
 --keys SPEC   comma list of FRAME:SCANCODE:1|0 (press or release), given to
               the game's own keyboard interrupt handler
+--args TEXT   the command line; " /O" shows the options before the intro
+--record HEX  the saved options: balls, angle, scrolling, multiball, tilt,
+              resolution, a byte each
 --shots LIST  comma list of frames to save as DIR/shot_FRAME.png
 --dump OUT    after every frame append a JSON line with the register cells
               and the CRC-32 of the memory, the video memory and the palette
@@ -34,7 +39,7 @@ from unicorn import (UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_INSN, UC_HOOK_INTR,
                      UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MODE_32, Uc, UcError)
 from unicorn.x86_const import *  # noqa: F403
 
-from vga import Vga
+from vga import SVGA, Vga
 
 SIZE = 0x4000000
 GDT, GDT_COUNT = 0x10000, 0x800
@@ -45,8 +50,17 @@ HEAP = 0x400000
 CS, DS, FLAT, STACK_SEL, LOW_SEL, VIDEO_SEL = 0x08, 0x10, 0x18, 0x20, 0x28, 0x30
 
 AFTER_SETUP = 0x335       # call of the intro
+RETRACE = 0x6E26          # the intro's wait for the retrace
+MENU_WAIT = 0x25C6        # in the menu's wait for the frame callback
+MENU_FRAMES = 0x1548
+MENU_KEYS = 0x340A        # the menu's keyboard interrupt
 MENU_DONE = 0x33F         # AL = table chosen in the menu, 0 to 3
 FRAME_WAIT = 0x298BC
+
+
+def red_book(track):
+    s = 150 + (0 if track == 1 else 20000 + (track - 2) * 6000)
+    return s % 75 | s // 75 % 60 << 8 | s // 4500 << 16
 
 
 class Stop(Exception):
@@ -54,17 +68,20 @@ class Stop(Exception):
 
 
 class Machine:
-    def __init__(self, game, table, keys=(), log=False):
-        self.game, self.table, self.log = game, table, log
+    def __init__(self, game, table, keys=(), log=False, args='', record=b''):
+        self.game, self.table, self.log, self.args = game, table, log, args
+        self.record = record
+        self.typed = []                       # keys for int 16h
         self.keys = sorted(keys)
         self.frame = 0
         self.heap = HEAP
         self.selectors = {}
-        self.next_selector = 0x48
+        self.free = []                        # freed blocks below the heap's end
+        self.sizes = {}
         self.vectors = {}
         self.callbacks = {}
-        self.driver = None
         self.scancode = 0
+        self.time = self.started = 0          # 1/4200 s
         self.toggle = self.timer = 0
         self.ports = []
         self.on_frame = lambda m: None
@@ -91,13 +108,16 @@ class Machine:
                      (UC_X86_REG_SS, STACK_SEL)):
             u.reg_write(r, s)
         u.reg_write(UC_X86_REG_ESP, STACK)
+        u.mem_write(0x463, struct.pack('<H', 0x3D4))  # BIOS: a color card with an
+        u.mem_write(0x485, struct.pack('<H', 8))      # 8 lines high font
         u.hook_add(UC_HOOK_INTR, self.guard(self.on_int))
         u.hook_add(UC_HOOK_INSN, self.on_in, None, 1, 0, UC_X86_INS_IN)
         u.hook_add(UC_HOOK_INSN, self.on_out, None, 1, 0, UC_X86_INS_OUT)
         u.hook_add(UC_HOOK_MEM_WRITE, self.on_vga_write, None, 0xA0000, 0xAFFFF)
         u.hook_add(UC_HOOK_MEM_READ, self.on_vga_read, None, 0xA0000, 0xAFFFF)
         u.hook_add(UC_HOOK_MEM_INVALID, self.on_invalid)
-        for at, f in ((AFTER_SETUP, self.skip_intro), (FRAME_WAIT, self.end_frame)):
+        for at, f in ((AFTER_SETUP, self.skip_intro), (FRAME_WAIT, self.end_frame),
+                      (RETRACE, self.next_frame), (MENU_WAIT, self.menu_frame)):
             u.hook_add(UC_HOOK_CODE, self.guard(f), None, BASE + at, BASE + at)
 
     def path(self, name):
@@ -138,44 +158,78 @@ class Machine:
     def text(self, seg, off):
         a = (self.base(seg) + off) & 0xFFFFFFFF
         s = bytes(self.uc.mem_read(a, 128))
-        return s[:s.index(0)].decode('latin1')
+        return s.split(b'\0')[0].decode('latin1')
 
     # selectors and memory blocks ---------------------------------------
-    def describe(self, sel, base, access, limit=0xFFFFF):
+    def describe(self, sel, base, access, limit=0xFFFFF, flags=0xC0):
         self.selectors[sel & ~7] = (base & 0xFFFFFFFF, access)
         self.uc.mem_write(GDT + (sel & ~7), struct.pack(
             '<HHBBBB', limit & 0xFFFF, base & 0xFFFF, base >> 16 & 0xFF, access,
-            0xC0 | limit >> 16 & 0xF, base >> 24 & 0xFF))
+            flags | limit >> 16 & 0xF, base >> 24 & 0xFF))
 
     def base(self, sel):
         return self.selectors[sel & 0xFFF8][0]
 
     def new_selector(self, base, access=0x92):
-        s = self.next_selector
-        self.next_selector += 8
-        if s >= GDT_COUNT * 8:
-            raise Stop('out of selectors')
+        s = next(s for s in range(0x48, GDT_COUNT * 8, 8) if s not in self.selectors)
         self.describe(s, base, access)
         return s
 
     def alloc(self, n):
-        a = self.heap
-        self.heap = (a + n + 0xFFF) & ~0xFFF
-        if self.heap > SIZE:
-            raise Stop('out of memory')
+        n = n + 0xFFF & ~0xFFF or 0x1000
+        for i, (a, size) in enumerate(self.free):
+            if size >= n:
+                self.free[i:i + 1] = [(a + n, size - n)] if size > n else []
+                break
+        else:
+            a = self.heap
+            self.heap += n
+            if self.heap > SIZE:
+                raise Stop('out of memory')
+        self.sizes[a] = n
+        self.uc.mem_write(a, bytes(n))
         return a
+
+    def release(self, a):
+        n = self.sizes.pop(a, 0)
+        if not n:
+            return
+        blocks = []
+        for b, size in sorted(self.free + [(a, n)]):
+            if blocks and sum(blocks[-1]) == b:
+                blocks[-1] = (blocks[-1][0], blocks[-1][1] + size)
+            else:
+                blocks.append((b, size))
+        self.free = blocks
+
+    def drop(self, sel):
+        if sel & ~7 >= 0x48:
+            self.selectors.pop(sel & ~7, None)
 
     # pMAX --------------------------------------------------------------
     def on_int(self, uc, no, _):
         ah, al = self.r('AH'), self.r('AL')
         if no == 0x21 and ah == 9:
-            print('program:', self.text(self.r('DS'), self.r('EDX')).split('$')[0])
+            raise Stop('the program says: ' + self.text(self.r('DS'), self.r('EDX')).split('$')[0])
         elif no in (0x21, 0x93) and (ah == 0x4C if no == 0x21 else ah == 0):
             raise Stop('the program ended, code %d' % al)
         elif no == 0x10:
-            self.vga.bios_mode(self.r('AX'))
+            if ah == 0x0F:
+                self.w('AL', self.vga.mode)
+            elif ah == 0x1B:                  # the mode's colors and lines
+                if self.vga.mode in SVGA:
+                    a = self.base(self.r('ES')) + self.r('DI')
+                    self.uc.mem_write(a + 0x27, struct.pack('<HxB', 256, SVGA[self.vga.mode]))
+            else:
+                self.vga.bios_mode(self.r('AX'))
+        elif no == 0x16 and ah == 0:          # wait for a key
+            if self.typed:
+                self.w('AX', self.typed.pop(0))
+            else:
+                self.w('EIP', self.r('EIP') - 2)
+                self.next_frame(self.uc)
         elif no == 0x2F:
-            self.w('BX', 0)                   # no MSCDEX: no CD music
+            self.mscdex()
         elif no in (0x92, 0x93, 0x94):
             self.carry(False)
             f = getattr(self, 'int%02x_%02x' % (no, ah), None)
@@ -185,15 +239,43 @@ class Machine:
         else:
             raise Stop('int %02X AX=%04X at %X' % (no, self.r('AX'), self.r('EIP')))
 
-    def int92_02(self):       # free a block
+    # the CD: a data track and 50 audio tracks of 80 seconds; time stands still
+    def mscdex(self):
+        if self.r('AX') == 0x1500:            # how many drives, the first one
+            self.w('BX', 1)
+            self.w('CX', 3)
+            return
+        command, at = self.uc.mem_read(LOWMEM + 2, 1)[0], LOWMEM + struct.unpack(
+            '<H', self.uc.mem_read(LOWMEM + 0x0E, 2))[0]
+        self.uc.mem_write(LOWMEM + 3, struct.pack('<H', 0x100))
+        if command != 3:
+            return
+        code, track = self.uc.mem_read(at, 2)
+        if code == 0x0A:                      # the tracks and the disc's end
+            self.uc.mem_write(at + 1, struct.pack('<BBI', 1, 51, red_book(52)))
+        elif code == 0x0B:                    # where a track starts
+            self.uc.mem_write(at + 2, struct.pack('<IB', red_book(track), 0x40 if track == 1 else 0))
+
+    def int92_08(self):       # attributes of the next blocks
         pass
 
-    int92_05 = int92_08 = int93_0d = int93_09 = int93_14 = int92_02
+    int93_09 = int92_08
+
+    def int92_02(self):       # free a block by its linear address
+        self.release(self.r('EBX'))
+
+    def int92_05(self):       # free a block with its selector
+        sel = self.r('BX')
+        if sel & ~7 in self.selectors:
+            self.release(self.base(sel))
+            self.drop(sel)
+
+    def int93_0d(self):       # free a selector
+        self.drop(self.r('BX'))
 
     def int92_04(self):       # block with a selector
         n = self.r('EBX')
         a = self.alloc(n)
-        self.uc.mem_write(a, bytes(n))
         s = self.new_selector(a)
         self.say('block %X for %s: selector %X, %X' % (
             n, self.text(self.r('DS'), self.r('ESI')), s, a))
@@ -239,13 +321,17 @@ class Machine:
         self.w('AX', FLAT)
 
     def int93_11(self):       # command line
-        self.uc.mem_write(LOWMEM + 0x1000, b'\r\0')
+        self.uc.mem_write(LOWMEM + 0x1000, self.args.encode() + b'\r\0')
         self.w('AX', LOW_SEL)
         self.w('EDX', 0x1000)
 
     def int93_13(self):       # real-mode buffer
         self.w('AX', LOW_SEL)
         self.w('BX', LOWMEM >> 4)
+
+    def int93_14(self):       # access rights of a selector
+        sel = self.r('BX')
+        self.describe(sel, self.base(sel), self.r('CX') & 0xFF, flags=0x80 | self.r('CX') >> 8 & 0x40)
 
     def int93_15(self):       # country
         self.w('AX', 0x5553)
@@ -262,7 +348,6 @@ class Machine:
         s = self.new_selector(a)
         self.say('file %s: %X bytes, selector %X, %X' % (name, len(d), s, a))
         if name.upper().endswith('.SDR'):
-            self.driver = a
             self.uc.mem_write(a, b'\xcb')                 # retf
             self.uc.hook_add(UC_HOOK_CODE, self.guard(self.sound), None, a, a)
         self.w('AX', s)
@@ -272,10 +357,11 @@ class Machine:
         a = self.base(self.r('DS')) + self.r('EDX')
         self.uc.mem_write(a, b'NOSOUND.SDR\0')
 
-    def int94_07(self):       # read the options record; none saved
+    def int94_07(self):       # read the options record
+        self.uc.mem_write(self.base(self.r('DS')) + self.r('EDX'), self.record)
         self.say('options record at %X' % self.r('EDX'))
 
-    int94_06 = int94_08 = int92_02
+    int94_06 = int94_08 = int92_08
 
     # the sound driver --------------------------------------------------
     def sound(self, uc, a, size, _):
@@ -284,10 +370,18 @@ class Machine:
             self.r(x) for x in ('EAX', 'EBX', 'ECX', 'EDX', 'ESI')))
         if f in (0x0E, 0x0F):
             self.callbacks[f] = (self.r('ES'), self.r('EDX'))
+        elif f == 1:
+            self.started = self.time
+        elif f == 0x0B:
+            self.callbacks.clear()
+        elif f == 0x0D:                       # ticks of 1/50 s since the start
+            self.w('EAX', (self.time - self.started) // 84)
         self.carry(False)
 
     # time --------------------------------------------------------------
     def skip_intro(self, uc, a, size, _):
+        if not self.table:
+            return
         self.w('AL', self.table - 1)
         self.w('EIP', MENU_DONE)
 
@@ -302,9 +396,16 @@ class Machine:
         self.w('EIP', back[-1][1])
 
     def end_frame(self, uc, a, size, _):
-        if self.mem(0xBAD1, 1) == b'\xff':
-            return
+        if self.mem(0xBAD1, 1) != b'\xff':
+            self.next_frame(uc)
+
+    def menu_frame(self, uc, a, size, _):
+        if self.u32(MENU_FRAMES) == self.r('EAX'):
+            self.next_frame(uc)
+
+    def next_frame(self, uc, *_):
         self.on_frame(self)
+        self.time += 4200 // self.vga.refresh()
         self.frame += 1
         if self.frame > self.last:
             uc.emu_stop()
@@ -317,6 +418,18 @@ class Machine:
 
     def press(self, code, down):
         """What the game's keyboard interrupt (A076h) does with a scancode."""
+        self.scancode = code & 0x7F | (0 if down else 0x80)
+        if self.vga.mode == 3:
+            if down:
+                self.typed.append((code & 0x7F) << 8 | {1: 0x1B, 0x1C: 0x0D, 0x39: 0x20}.get(code & 0x7F, 0))
+            return
+        if self.vectors.get(1, (0, 0))[1] == MENU_KEYS:
+            if down:
+                n = self.mem(0x1903, 1)[0]
+                self.uc.mem_write(BASE + 0x1906 + (n & 15), bytes([code & 0x7F]))
+                self.uc.mem_write(BASE + 0x1903, bytes([n + 1 & 0xFF]))
+                self.uc.mem_write(BASE + 0x1538, bytes([code & 0x7F]) + self.mem(0x1538, 3))
+            return
         k = code & 0x7F
         ext = 0x80 if code & 0x80 else 0
         self.uc.mem_write(BASE + 0xD984 + ext + k, b'\xff' if down else b'\0')
@@ -333,6 +446,8 @@ class Machine:
             self.toggle ^= 9
             self.vga.status_read()
             return self.toggle
+        if port == 0x60:
+            return self.scancode
         if port == 0x40:                      # the timer, read after one frame
             self.timer ^= 1
             n = -1193180 // self.vga.refresh() & 0xFFFF
@@ -371,6 +486,8 @@ def main():
     p.add_argument('table', type=int)
     p.add_argument('frames', type=int)
     p.add_argument('--keys', default='')
+    p.add_argument('--args', default='')
+    p.add_argument('--record', default='')
     p.add_argument('--shots', default='')
     p.add_argument('--dump')
     p.add_argument('--mem', default='')
@@ -381,7 +498,7 @@ def main():
     for k in filter(None, o.keys.split(',')):
         f, c, d = k.split(':')
         keys.append((int(f), int(c, 0), d == '1'))
-    m = Machine(o.game, o.table, keys, o.log)
+    m = Machine(o.game, o.table, keys, o.log, o.args, bytes.fromhex(o.record))
     mem_frame, _, mem_file = o.mem.partition(':')
     shots = {int(x) for x in o.shots.split(',') if x}
     dump = open(o.dump, 'w') if o.dump else None
@@ -401,8 +518,12 @@ def main():
     try:
         m.run(o.frames)
     except Stop as e:
+        if dump:
+            dump.close()
         print('stopped at frame %d: %s' % (m.frame, e))
         return 1
+    if dump:
+        dump.close()
     print('%d frames' % (m.frame - 1))
     return 0
 

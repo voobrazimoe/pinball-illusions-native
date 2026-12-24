@@ -4,6 +4,9 @@ import struct
 import zlib
 
 
+SVGA = {0x2E: 3, 0x30: 5}      # 640x480 and 800x600 in 256 colors: code for the height
+
+
 class Vga:
     def __init__(self):
         self.planes = [bytearray(0x10000) for _ in range(4)]
@@ -23,12 +26,23 @@ class Vga:
         if ax >> 8:
             return
         self.mode = ax & 0x7F
+        self.misc = 0x63
         self.seq[2], self.seq[4] = 15, 0x0E if self.mode == 0x13 else 6
         self.gfx[3], self.gfx[4], self.gfx[5], self.gfx[8] = 0, 0, 0x40, 0xFF
         self.gfx[1] = 0
         self.crtc[:0x19] = bytes.fromhex('5f4f50825480bf1f0041000000000000'
                                          '9c8e8f284096b9a3ff')
         self.attr[0x13] = 0
+        if self.mode == 0x0D:                  # 320x200 in 16 colors
+            self.gfx[5] = 0
+            self.crtc[:0x19] = bytes.fromhex('2d2728902b80bf1f00c0000000000000'
+                                             '9c8e8f140096b9e3ff')
+            self.attr[:0x13] = bytes.fromhex('0001020304050607101112131415161701000f')
+        if self.mode in SVGA:
+            self.misc, self.seq[4] = 0xE3, 0x0E
+            self.crtc[:0x19] = bytes.fromhex(
+                'c39fa086a4000b3e0040000000000000ea8cdf506' '0e704e3ff' if self.mode == 0x2E else
+                '03c7c886d21a72f00060000000000000588c576460' '5872e3ff')
         if not ax & 0x80:
             for p in self.planes:
                 p[:] = bytes(0x10000)
@@ -119,17 +133,17 @@ class Vga:
 
     # picture
     def picture(self):
-        """Width, height and palette indexes of the unchained 256-color screen."""
+        """Width, height and palette indexes of the screen."""
         c = self.crtc
-        width = (c[1] + 1) * 4
+        planar = not self.gfx[5] & 0x40        # 16 colors, 8 pixels to a byte
+        width = (c[1] + 1) * (8 if planar else 4)
         over = c[7]
         height = (c[0x12] | (over & 2) << 7 | (over & 0x40) << 3) + 1
-        height //= (c[9] & 31) + 1
-        height //= 1 + (c[9] >> 7)
+        rep = ((c[9] & 31) + 1) << (c[9] >> 7)
+        height //= rep
         split = c[0x18] | (over & 0x10) << 4 | (c[9] & 0x40) << 3
         pitch, start = c[0x13] * 2, c[0x0C] << 8 | c[0x0D]
-        pan = self.attr[0x13] >> 1 & 3
-        rep = (c[9] & 31) + 1
+        pan = self.attr[0x13] & 7 if planar else self.attr[0x13] >> 1 & 3
         if self.seq[4] & 8:
             pitch, start = pitch * 4, start * 4
         out = bytearray()
@@ -141,7 +155,11 @@ class Vga:
             else:
                 row, shift = start + y * pitch, pan
             for x in range(shift, shift + width):
-                if self.seq[4] & 8:
+                if planar:
+                    at, bit = row + (x >> 3) & 0xFFFF, 7 - (x & 7)
+                    k = sum((self.planes[p][at] >> bit & 1) << p for p in range(4))
+                    out.append(self.attr[k & self.attr[0x12]] & 63)
+                elif self.seq[4] & 8:
                     out.append(self.planes[x & 3][row + x & 0xFFFC])
                 else:
                     out.append(self.planes[x & 3][row + (x >> 2) & 0xFFFF])

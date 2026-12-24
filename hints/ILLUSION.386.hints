@@ -47,3 +47,8 @@ table 300B9 2
 table 308C7 2
 table 2D193 4       # event commands: offset and length of the command
 table 2F625 4       # animation commands, the same
+# Routines of the intro and the menu that are called through a pointer with
+# the sum of the code's bytes added.
+entry 236A
+entry 33B8
+entry 7082

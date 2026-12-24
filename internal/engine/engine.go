@@ -55,7 +55,7 @@ type Engine struct {
 	m      *dos.Machine
 	audio  *dos.Audio
 	useCD  bool
-	state  string // folder of settings.ini, or empty
+	state  string    // folder of settings.ini, or empty
 	run    chan bool // true: run one frame; false: stop
 	done   chan bool // closed when the program has ended
 	ended  bool
