@@ -141,10 +141,12 @@ func (m *Machine) loadFile(name string) {
 		c.Funcs[a-Base] = m.sound
 	case strings.HasSuffix(base, ".BPC"):
 		t := base[len(base)-5] - '1' // T001.BPC and on
-		if int(t) >= len(m.prog.Modules) {
+		if t >= tableCount {
 			m.stop("%s is not a table", name)
 		}
-		m.prog.Modules[t](c, a-Base)
+		if m.prog.Modules != nil {
+			m.prog.Modules[t](c, a-Base)
+		}
 	}
 }
 

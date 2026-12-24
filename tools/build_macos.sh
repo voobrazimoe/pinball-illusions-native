@@ -1,8 +1,7 @@
 #!/bin/bash
 # Usage: tools/build_macos.sh GAMEDIR [universal|arm64|x86_64]
-# GAMEDIR is the game unpacked by tools/pmax.py. The app holds the translated
-# program: a private development build. Needs Xcode's command line tools, Go
-# and Python 3 with capstone.
+# GAMEDIR is the game unpacked by tools/pmax.py. Needs Xcode's command line tools
+# and Go.
 set -euo pipefail
 game=$(cd "$1" && pwd)
 target=${2:-universal}
@@ -12,7 +11,6 @@ case "$target" in
     arm64|x86_64) archs=("$target") ;;
     *) echo 'target: universal, arm64 or x86_64' >&2; exit 2 ;;
 esac
-python3 tools/x86go.py "$game" build/gen
 build=build/macos-$target
 mkdir -p "$build"
 trilogy=github.com/voobrazimoe/pinball-fantasies-native/trilogy
@@ -27,7 +25,7 @@ for arch in "${archs[@]}"; do
     case "$arch" in arm64) goarch=arm64 ;; x86_64) goarch=amd64 ;; esac
     flags="-isysroot $SDKROOT -arch $arch -mmacosx-version-min=13.0"
     GOOS=darwin GOARCH="$goarch" CGO_ENABLED=1 CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-        go build -tags recomp -trimpath -buildmode=c-archive -o "$build/libpiengine-$arch.a" ./cmd/piengine
+        go build -trimpath -buildmode=c-archive -o "$build/libpiengine-$arch.a" ./cmd/piengine
     "$CC" -arch "$arch" -isysroot "$SDKROOT" -mmacosx-version-min=13.0 -Wall -Wextra -O2 "${objc[@]}" \
         -Ihosts/macos -I"$shared" "$shared"/{main,gamepad,frame_view,audio_host,native_input}.m \
         "$shared/host_logic.c" hosts/macos/storage.m "$build/libpiengine-$arch.a" -o "$build/pinballillusions-$arch"

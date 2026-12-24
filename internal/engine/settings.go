@@ -13,11 +13,12 @@ import (
 // The port's own settings in settings.ini. The original's options are in the
 // record.
 const (
-	musicKey  = "music"  // on, jingles or off
-	tracksKey = "tracks" // cd or mod
-	crtKey    = "crt"    // one of crtNames
-	viewKey   = "view"   // scroll or table
-	matrixKey = "matrix" // bottom or top, of the scrolling view
+	musicKey  = "music"        // on, jingles or off
+	tracksKey = "tracks"       // cd or mod
+	crtKey    = "crt"          // one of crtNames
+	viewKey   = "view"         // scroll or table
+	matrixKey = "matrix"       // bottom or top, of the scrolling view
+	wholeKey  = "matrix-table" // top or bottom, of the whole table
 )
 
 // crtNames are the hosts' CRT profiles by number, as in the other two ports.
@@ -34,6 +35,7 @@ func (e *Engine) readSettings() error {
 	e.useCD = keys[tracksKey] != "mod" && keys[musicKey] != "mod"
 	e.fullTable = keys[viewKey] == "table"
 	e.matrixTop = keys[matrixKey] == "top"
+	e.wholeBottom = keys[wholeKey] == "bottom"
 	for i, name := range crtNames {
 		if keys[crtKey] == name {
 			e.crt = uint32(i)
@@ -128,13 +130,34 @@ func (e *Engine) nextView() {
 	e.set(viewKey, name)
 }
 
-func (e *Engine) nextMatrix() {
-	e.matrixTop = !e.matrixTop
-	place := "bottom"
-	if e.matrixTop {
-		place = "top"
+// matrix is where the display is in the view that is chosen. Each view keeps
+// its own place.
+func (e *Engine) matrix() string {
+	if e.matrixTop && !e.fullTable || !e.wholeBottom && e.fullTable {
+		return "top"
 	}
-	e.set(matrixKey, place)
+	return "bottom"
+}
+
+func (e *Engine) nextMatrix() {
+	if e.fullTable {
+		e.wholeBottom = !e.wholeBottom
+		e.set(wholeKey, e.matrix())
+		return
+	}
+	e.matrixTop = !e.matrixTop
+	e.set(matrixKey, e.matrix())
+}
+
+// setMatrix sets the place in both views.
+func (e *Engine) setMatrix(top, wholeBottom bool) {
+	view := e.fullTable
+	for _, e.fullTable = range []bool{false, true} {
+		if e.fullTable && e.wholeBottom != wholeBottom || !e.fullTable && e.matrixTop != top {
+			e.nextMatrix()
+		}
+	}
+	e.fullTable = view
 }
 
 func tracksName(cd bool) string {

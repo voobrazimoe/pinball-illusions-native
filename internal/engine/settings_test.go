@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -12,7 +10,6 @@ import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/vga"
 )
@@ -32,7 +29,7 @@ func TestSettings(t *testing.T) {
 	load := func() {
 		t.Helper()
 		var err error
-		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Table: 1}, ns)
+		e, err = LoadCore(dos.Program{}, dir, state, Start{Table: 1}, ns)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +90,7 @@ func TestMousePlunger(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	ns := int64(0)
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
+	e, err := Load(dos.Program{}, dir, Start{Table: 1}, false, ns)
 	if err != nil {
 		t.Fatal(err)
 	}

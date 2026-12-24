@@ -103,15 +103,14 @@ func (g *Game) TableRoutines() []Routine {
 	return list
 }
 
-// tableRoutine runs one of the table's own.
-func (g *Game) tableRoutine(addr uint32) {
+// ofTable finds one of the table's own.
+func (g *Game) ofTable(addr uint32) func() {
 	for _, r := range g.TableRoutines() {
 		if r.Addr == addr {
-			r.Run()
-			return
+			return r.Run
 		}
 	}
-	g.original(addr)
+	return nil
 }
 
 // keepLamps lights the lamps of the bonus factor that the player has kept, one

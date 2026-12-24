@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -7,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 )
 
@@ -23,7 +20,7 @@ func TestCD(t *testing.T) {
 	}
 	for table := 1; table <= TableCount; table++ {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: table}, true, ns)
+		e, err := Load(dos.Program{}, dir, Start{Table: table}, true, ns)
 		if err != nil {
 			t.Fatal(err)
 		}

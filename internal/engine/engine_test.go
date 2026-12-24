@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -10,7 +8,6 @@ import (
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 )
 
@@ -22,7 +19,7 @@ func TestPlay(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	ns := int64(0)
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
+	e, err := Load(dos.Program{}, dir, Start{Table: 1}, false, ns)
 	if err != nil {
 		t.Fatal(err)
 	}

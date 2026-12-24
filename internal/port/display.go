@@ -189,7 +189,7 @@ func (g *Game) displayStep(program uint32) bool {
 		g.p32(regA1, at)
 		g.p16(regD6, g.d16(v+playerBit))
 		g.p16(regD7, g.d16(v+playerMask))
-		g.original(address)
+		g.run(address)
 	case putEffect:
 		g.effect(address)
 	case putLoops:

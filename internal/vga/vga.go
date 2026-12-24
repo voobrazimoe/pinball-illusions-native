@@ -220,18 +220,22 @@ const (
 	tablePitch, tableAt = TableWidth / 4, 64 // in lines, below the display
 )
 
-// FullTable draws the whole table, with the display above it, into img like
-// Picture.
-func (v *VGA) FullTable(img *image.Paletted) *image.Paletted {
+// FullTable draws the whole table, with the display above or below it, into img
+// like Picture.
+func (v *VGA) FullTable(img *image.Paletted, below bool) *image.Paletted {
 	size := image.Rect(0, 0, TableWidth, TableLines+DisplayLines)
 	if img == nil || img.Rect != size {
 		img = image.NewPaletted(size, make(color.Palette, 256))
 	}
 	v.palette(img.Palette)
+	display, table := 0, DisplayLines
+	if below {
+		display, table = TableLines, 0
+	}
 	for y := range size.Dy() {
-		row := y * tablePitch
-		if y >= DisplayLines {
-			row = (y - DisplayLines + tableAt) * tablePitch
+		row := (y - table + tableAt) * tablePitch
+		if y >= display && y < display+DisplayLines {
+			row = (y - display) * tablePitch
 		}
 		line := img.Pix[y*img.Stride:][:TableWidth]
 		for x := range line {

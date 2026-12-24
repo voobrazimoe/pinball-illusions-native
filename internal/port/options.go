@@ -11,10 +11,13 @@ import (
 // file; the host may add settings of its own.
 
 // Setting is one of the host's. Next goes on to its next value; they go round.
+// Undo, if set, is for a player who leaves without saving; without it Next goes
+// round to the value from before.
 type Setting struct {
 	Name  string
 	Value func() string
 	Next  func()
+	Undo  func()
 }
 
 // Texts of the options in the file: places in its index of pointers.
@@ -32,9 +35,8 @@ const resolution = 5 // the option, and a byte behind it is the BIOS's mode for 
 // whether the program goes on (32F39h).
 func (g *Game) start() bool {
 	const (
-		fileName    = 0x3290F
-		fileTo      = 0x331C4
-		commandLine = 0x11
+		fileName = 0x3290F
+		fileTo   = 0x331C4
 	)
 	g.load(fileName, fileTo)
 	defer func() { g.free(g.d16(fileTo)) }()
@@ -129,6 +131,10 @@ func (s *optionsScreen) run() bool {
 	}
 	undo := func() {
 		for i, o := range own {
+			if o.Undo != nil {
+				o.Undo()
+				continue
+			}
 			const most = 16
 			for n := 0; n < most && o.Value() != kept[i]; n++ {
 				o.Next()

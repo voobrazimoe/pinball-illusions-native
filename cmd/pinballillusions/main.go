@@ -1,8 +1,7 @@
-//go:build recomp && (linux || windows)
+//go:build linux || windows
 
 // Command pinballillusions is the Windows and Linux app: the shared trilogy
-// desktop host around the Illusions engine. This is a development build: it
-// holds the translated program and is not for release.
+// desktop host around the Illusions engine.
 package main
 
 import (
@@ -16,7 +15,6 @@ import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/engine"
 )
@@ -46,9 +44,7 @@ func run() error {
 	}
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
-	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: os.Getenv("PI_PORT") != "translated"}
-	core, err := engine.LoadCore(prog, *game, dir,
-		engine.Start{Table: *table}, clock())
+	core, err := engine.LoadCore(dos.Program{}, *game, dir, engine.Start{Table: *table}, clock())
 	if err != nil {
 		return err
 	}

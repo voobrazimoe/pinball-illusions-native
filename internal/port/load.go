@@ -18,6 +18,7 @@ const (
 	videoMemory  = 0x05 // its selector
 	copySelector = 0x08
 	dropSelector = 0x0D
+	commandLine  = 0x11
 
 	pmaxFiles  = 0x94
 	loadFile   = 0x01
@@ -562,6 +563,6 @@ func (g *Game) tableLoop() {
 	g.p8(v+leaveTable, 0)
 	g.startMusic()
 	for g.d8(v+leaveTable) == 0 {
-		g.original(states[g.d16(v+gameState)])
+		g.run(states[g.d16(v+gameState)])
 	}
 }

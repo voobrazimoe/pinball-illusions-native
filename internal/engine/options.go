@@ -17,9 +17,11 @@ func (e *Engine) optionRows() []port.Setting {
 			return no
 		}
 	}
+	top, wholeBottom := e.matrixTop, e.wholeBottom
 	rows := []port.Setting{
-		{Name: "MATRIX", Value: pick(&e.matrixTop, "TOP", "BOTTOM"), Next: e.nextMatrix},
 		{Name: "VIEW", Value: pick(&e.fullTable, "WHOLE TABLE", "SCROLLING TABLE"), Next: e.nextView},
+		{Name: "MATRIX", Value: func() string { return strings.ToUpper(e.matrix()) }, Next: e.nextMatrix,
+			Undo: func() { e.setMatrix(top, wholeBottom) }},
 		{Name: "MUSIC", Value: func() string { return e.music.Notice() }, Next: e.nextMusic},
 	}
 	tracks := port.Setting{Name: "TRACKS", Value: pick(&e.useCD, "CD", "MODULES"), Next: e.nextTracks}

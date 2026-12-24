@@ -9,6 +9,7 @@ package port
 
 import (
 	"encoding/binary"
+	"fmt"
 
 	"pinballillusions/internal/x86"
 )
@@ -25,7 +26,8 @@ type Game struct {
 	Settings func() []Setting
 }
 
-// Install puts the routines of this package in place of their translations.
+// Install puts the routines of this package in place of their translations, or
+// in the empty place where there are none.
 // base is where the program's data segment starts in memory.
 func Install(c *x86.CPU, base uint32) *Game {
 	g := &Game{c: c, mem: c.Mem[base:]}
@@ -33,8 +35,9 @@ func Install(c *x86.CPU, base uint32) *Game {
 	for _, r := range g.Routines() {
 		c.Ports[r.Addr] = r.Run
 	}
+	const program = 0x2A3
 	for addr, f := range map[uint32]func(){
-		onFrame: g.countFrame, onRetrace: g.moveScreen, onJingleEnd: func() { g.p8(jingleEnded, 0xFF) },
+		program: g.boot, onFrame: g.countFrame, onRetrace: g.moveScreen, onJingleEnd: func() { g.p8(jingleEnded, 0xFF) },
 		menuOnFrame: g.countMenuFrame, menuOnRetrace: g.moveMenuScreen,
 	} {
 		c.Funcs[addr] = func() { f(); c.RetFar() }
@@ -57,6 +60,9 @@ type Routine struct {
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
 	list := []Routine{
+		{Addr: 0x0046E, Name: "firstScores", Run: g.firstScores},
+		{Addr: 0x0049A, Name: "loading", Run: g.loading},
+		{Addr: 0x00753, Name: "findMode", Run: g.findMode},
 		{Addr: 0x32F39, Name: "start", Run: func() { g.c.CF = !g.start() }, Waits: true},
 		{Addr: 0x0757D, Name: "intro", Run: g.playIntro, Waits: true},
 		{Addr: 0x07182, Name: "silentMenu", Run: g.silentMenu},
@@ -131,11 +137,22 @@ func index(a uint32, i, size int) uint32 { return a + uint32(int32(i*size)) }
 // vars is where the variables of a table are.
 func (g *Game) vars() uint32 { return g.d32(regVars) }
 
-// original runs a routine that is not ported yet, with its arguments in the
+// run runs the routine that the program has at addr, with its arguments in the
 // 68000's registers.
-func (g *Game) original(addr uint32) {
-	const back = 0xFFFFFFFF // is no routine
-	g.c.Push(back)
-	g.c.Call(addr)
-	g.c.Resume(back)
+func (g *Game) run(addr uint32) {
+	f := g.c.Ports[addr]
+	if f == nil {
+		f = g.ofTable(addr)
+	}
+	switch {
+	case f != nil:
+		f()
+	case g.c.Funcs[addr] != nil: // a translation; some tests take ours away
+		const back = 0xFFFFFFFF // is no routine
+		g.c.Push(back)
+		g.c.Call(addr)
+		g.c.Resume(back)
+	default:
+		panic(fmt.Sprintf("no routine at %X", addr))
+	}
 }

@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -10,7 +8,6 @@ import (
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 )
 
@@ -26,7 +23,7 @@ func TestHostKeys(t *testing.T) {
 		hostabi.Spring: cursorDown, hostabi.Tilt: keySpace}
 	play := func(table int, events bool) (frames [][]byte) {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: table}, false, ns)
+		e, err := Load(dos.Program{}, dir, Start{Table: table}, false, ns)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +77,7 @@ func TestEnter(t *testing.T) {
 	const players = 0xD70
 	for table := 1; table <= TableCount; table++ {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: table}, false, ns)
+		e, err := Load(dos.Program{}, dir, Start{Table: table}, false, ns)
 		if err != nil {
 			t.Fatal(err)
 		}

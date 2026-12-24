@@ -21,7 +21,11 @@ type listener struct {
 
 func listen(t *testing.T, dir string, from Start, ported, cd bool) *listener {
 	t.Helper()
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: ported}, dir, from, cd, 0)
+	prog := dos.Program{}
+	if !ported {
+		prog = dos.Program{Bind: gen.BindProg, Modules: gen.Modules}
+	}
+	e, err := Load(prog, dir, from, cd, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

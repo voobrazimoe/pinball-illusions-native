@@ -118,11 +118,16 @@ func (k *checker) compare(r port.Routine) {
 
 func machine(t *testing.T, table int) *dos.Machine {
 	t.Helper()
+	return load(t, dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, table)
+}
+
+func load(t *testing.T, prog dos.Program, table int) *dos.Machine {
+	t.Helper()
 	dir := os.Getenv("PI_GAME_DIR")
 	if dir == "" {
 		t.Skip("PI_GAME_DIR is not set")
 	}
-	m, err := dos.Load(dir, dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, table)
+	m, err := dos.Load(dir, prog, table)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,13 +499,14 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 	seed, replay := maphash.MakeSeed(), false
 	var planes [2][4][0x10000]byte // of the last frame, translated and ported
 	game := func(ported bool, each func(f frame, mem []byte) bool) error {
-		m := machine(t, max(table, 0))
+		prog := dos.Program{}
+		if !ported {
+			prog = dos.Program{Bind: gen.BindProg, Modules: gen.Modules}
+		}
+		m := load(t, prog, max(table, 0))
 		m.Record, m.SkipIntro = options, table != withIntro
 		if table == withOptions {
 			m.Args = " /O"
-		}
-		if ported {
-			port.Install(m.C, dos.Base)
 		}
 		r := rand.New(rand.NewPCG(3, uint64(table)))
 		mem := make([]byte, len(m.Heap()))

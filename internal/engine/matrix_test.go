@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -11,21 +9,20 @@ import (
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/vga"
 )
 
 // TestMatrix moves the display above the table: the scrolling picture is the
 // original's with its two parts swapped, in every resolution, and the whole
-// table always has the display on top. PI_SHOTS is a folder for the pictures.
+// table has a place of its own for it. PI_SHOTS is a folder for the pictures.
 func TestMatrix(t *testing.T) {
 	dir := os.Getenv("PI_GAME_DIR")
 	if dir == "" {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	state := t.TempDir()
-	e, err := LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Options: true}, 0)
+	e, err := LoadCore(dos.Program{}, dir, state, Start{Options: true}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,24 +55,28 @@ func TestMatrix(t *testing.T) {
 			run(12)
 		}
 	}
-	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
+	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
 	if !e.matrixTop {
 		t.Fatal("the options do not move the display")
 	}
-	press(cursorDown, keyEnter, cursorDown, keyEnter)
-	shot("options_changed")
-	if !e.fullTable || e.music == music.All {
-		t.Fatal("the options do not change the view and the music")
+	press(cursorUp, keyEnter, cursorDown)
+	if !e.fullTable || e.matrix() != "top" {
+		t.Fatal("the options do not show the whole table with the display on top")
 	}
-	press(cursorUp, keyEnter, keyEsc) // takes them back
-	if e.matrixTop || e.fullTable || e.music != music.All {
+	press(keyEnter, cursorDown, keyEnter)
+	shot("options_changed")
+	if !e.wholeBottom || !e.matrixTop || e.music == music.All {
+		t.Fatal("the options do not change the whole table's display and the music")
+	}
+	press(keyEsc) // takes them back
+	if e.matrixTop || e.wholeBottom || e.fullTable || e.music != music.All {
 		t.Fatal("Esc does not take the settings back")
 	}
 	if err := e.launch(Start{Options: true}, e.now); err != nil {
 		t.Fatal(err)
 	}
 	run(20)
-	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
+	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
 	shot("options_top")
 	for resolution := range byte(4) {
 		record := make([]byte, dos.RecordSize)
@@ -85,7 +86,7 @@ func TestMatrix(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Close()
-		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Table: 1}, 0)
+		e, err = LoadCore(dos.Program{}, dir, state, Start{Table: 1}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,5 +118,14 @@ func TestMatrix(t *testing.T) {
 		if lit := bytes.Trim(full.Pix[:vga.DisplayLines*full.Stride], "\x00\xff"); len(lit) == 0 {
 			t.Errorf("resolution %d: no display above the whole table", resolution)
 		}
+		above := bytes.Clone(full.Pix)
+		e.wholeBottom = true
+		e.render()
+		shot("fullbottom" + name)
+		lines := vga.DisplayLines * full.Stride
+		if !bytes.Equal(e.Frame().Pix, append(bytes.Clone(above[lines:]), above[:lines]...)) {
+			t.Errorf("resolution %d: the display is not below the whole table", resolution)
+		}
+		e.wholeBottom = false
 	}
 }

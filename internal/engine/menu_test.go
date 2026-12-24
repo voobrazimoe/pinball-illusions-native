@@ -1,5 +1,3 @@
-//go:build recomp
-
 package engine
 
 import (
@@ -7,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 )
 
@@ -21,7 +18,7 @@ func TestMenu(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	state, ns := t.TempDir(), int64(0)
-	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}
+	prog := dos.Program{}
 	e, err := LoadCore(prog, dir, state, Start{}, ns)
 	if err != nil {
 		t.Fatal(err)

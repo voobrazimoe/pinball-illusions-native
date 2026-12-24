@@ -66,8 +66,8 @@ and fading, and `flippers` makes the flippers' pictures and shapes. `menu` is
 the credits and the choice of a table, with its background in `pattern`, its
 text in `pages` and the information about the tables in `info`. `intro` is
 the intro, and `options` the options screen, with the lines that the host adds.
-Still translated is what calls these in turn when the program starts. The
-original's setup of the sound card is left out.
+`boot` calls these in turn, with the search for an SVGA mode and the picture
+shown while files are read. The original's setup of the sound card is left out.
 
 The table's data says what counts when; the code only runs it. The pictures of
 the balls are code in the original, one instruction for each pixel;
@@ -76,10 +76,11 @@ original, so the rest of the translation runs beside it. `PORTS` in
 `tools/x86go.py` lists the addresses; a new routine goes there and into
 `Routines` in `port.go`.
 
-The game runs these by default, and the translation alone with
-`PI_PORT=translated`; `pirecomp` always runs the translation. The tests need
-`PI_GAME_DIR`, the unpacked game:
+The game runs only these, and is built without the translation; `pirecomp` runs
+the translation alone. The tests of `internal/port` compare both (`-tags recomp`)
+and need `PI_GAME_DIR`, the unpacked game:
 
+- `TestBoot` runs what comes before the intro.
 - `TestOptions` changes options and leaves the screen in each way.
 - `TestIntro` watches the intro to its end, and skips it at two places.
 - `TestMenu` uses all keys of the menu, looks at each table's information and
@@ -122,9 +123,9 @@ picture. `TestLatency` watches over it.
 
 `cmd/pinballillusions` is the game in a window on Windows and Linux, on the
 desktop host shared with Pinball Fantasies and Pinball Dreams (the `trilogy`
-Go module). It is a development build.
+Go module).
 
-    CGO_ENABLED=0 GOOS=windows go build -tags recomp -trimpath -ldflags=-H=windowsgui \
+    CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui \
         -o build/PinballIllusions.exe ./cmd/pinballillusions
 
 It looks for the unpacked game in `game` beside the program, or where `-game`
@@ -152,9 +153,10 @@ The mouse button launches the ball too.
 The whole table needs no drawing of its own: in every video mode the original
 keeps it in the video memory, with the display above it.
 
-The whole table has the display on top. The scrolling view has it at the
-bottom, as the original, or on top: MATRIX on the options screen, `matrix=top` in
-`settings.ini`, the same setting as in Pinball Fantasies.
+The display can be at the top or at the bottom: MATRIX on the options screen.
+Each view keeps its own place. The scrolling view has it at the bottom at first,
+as the original (`matrix` in `settings.ini`, as in Pinball Fantasies), and the
+whole table at the top (`matrix-table`).
 
 The options screen also has VIEW, MUSIC, TRACKS (CD or modules) and CRT (where the
 host can draw it), which the keys above change as well. They work at once;
@@ -171,7 +173,7 @@ On macOS, with a GOG installer:
 
 The app looks for the folder `game` beside itself, then asks.
 
-    PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
+    PI_GAME_DIR=$PWD/game go test ./internal/engine
 
 starts a game on every table through the host's interface. With
 `PI_CD_GAME_DIR`, a game folder that has the CD's tracks, it also changes

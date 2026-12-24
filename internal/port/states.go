@@ -186,7 +186,7 @@ func (g *Game) setup() {
 	g.p8(v+canJoin, 0xFF)
 	g.sound(launchEffect)
 	g.p8(v+gameOver, 0xFF)
-	g.tableRoutine(g.d32(v + resetTable))
+	g.run(g.d32(v + resetTable))
 	g.p16(v+timeShown, 0)
 	g.setState(stateServe)
 }
@@ -584,7 +584,7 @@ func (g *Game) bonus() {
 	g.p16(v+ballsToCome, 0)
 	g.p8(v+betweenBall, 0)
 	g.sound(launchEffect)
-	g.tableRoutine(g.d32(v + resetBall))
+	g.run(g.d32(v + resetBall))
 	g.p8(v+gameOver, 0xFF)
 }
 
@@ -621,7 +621,7 @@ func (g *Game) countBonus() {
 		g.clearDisplay()
 		g.p8(keyTyped, 0)
 		g.p32(regBall, gameHelp)
-		g.tableRoutine(g.d32(v + bonusCount))
+		g.run(g.d32(v + bonusCount))
 		g.clearDisplay()
 		g.addDecimal(g.record()+8, v+bonusSum)
 		g.playerScore(g.d16(v+playerBit), g.record()+8)

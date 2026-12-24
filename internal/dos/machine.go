@@ -76,12 +76,14 @@ const (
 	StateLost    = 7
 )
 
-// Program is what the translation offers.
+// Program is the translation of the original (tools/x86go.py), to check
+// internal/port against. Without one, internal/port runs.
 type Program struct {
 	Bind    func(*x86.CPU)           // registers the main program
 	Modules []func(*x86.CPU, uint32) // registers a table module at its address
-	Ported  bool                     // run the routines of internal/port instead of their translations
 }
+
+const tableCount = 4
 
 // How a run ends.
 var (
@@ -141,7 +143,7 @@ type Machine struct {
 // Load reads the unpacked game in dir and prepares table (1 to 4), or for 0
 // the intro and the table menu.
 func Load(dir string, prog Program, table int) (*Machine, error) {
-	if table < 0 || table > len(prog.Modules) {
+	if table < 0 || table > tableCount {
 		return nil, fmt.Errorf("no table %d", table)
 	}
 	d, err := os.ReadFile(filepath.Join(dir, "ILLUSION.386"))
@@ -184,8 +186,9 @@ func Load(dir string, prog Program, table int) (*Machine, error) {
 	binary.LittleEndian.PutUint16(c.Mem[0x485:], 8)     // with a font 8 lines high
 	c.Int, c.In, c.Out, c.Hook = m.interrupt, m.in, m.out, m.hook
 	c.Funcs = map[uint32]func(){}
-	prog.Bind(c)
-	if prog.Ported {
+	if prog.Bind != nil {
+		prog.Bind(c)
+	} else {
 		m.game = port.Install(c, Base)
 	}
 	return m, nil
