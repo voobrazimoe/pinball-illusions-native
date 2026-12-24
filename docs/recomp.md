@@ -35,3 +35,20 @@ are the same over 5000 frames on each table, two of them with two players.
 This covers play and the attract mode in the default video mode. The intro,
 the table menu, the options, the other video modes, sound and CD music are
 not part of it yet.
+
+## Playing it
+
+`cmd/pinballillusions` is the game in a window on Windows and Linux, on the
+desktop host shared with Pinball Fantasies and Pinball Dreams (the `trilogy`
+Go module). It is a development build: silent, without the menu and options.
+
+    CGO_ENABLED=0 GOOS=windows go build -tags recomp -trimpath -ldflags=-H=windowsgui \
+        -o build/PinballIllusions.exe ./cmd/pinballillusions
+
+It looks for the unpacked game in `game` beside the program, or where `-game`
+says. F1 to F8 start a game for that many players, Shift are the flippers,
+Down the plunger, Space a nudge, P pauses, Tab goes to the next table.
+
+    PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
+
+starts a game on every table through the host's interface.

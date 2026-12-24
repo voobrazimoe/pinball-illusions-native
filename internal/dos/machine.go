@@ -37,6 +37,13 @@ const (
 	lastKey    = 0xA016
 	lastKey2   = 0xCC2F
 	noKey      = 0xA2C7
+	gameState  = 0xCBCC
+)
+
+// States of the game, the rows of its state table at BAD6h that are known.
+const (
+	StateSetup   = 0
+	StateAttract = 1
 )
 
 // Program is what the translation offers.
@@ -178,6 +185,9 @@ func (m *Machine) Key(code uint8, down bool) {
 	mem[keyToggles+int(code)] ^= 0xFF
 	mem[lastKey], mem[lastKey2] = code&0x7F, code&0x7F
 }
+
+// State is the state the game is in.
+func (m *Machine) State() uint16 { return binary.LittleEndian.Uint16(m.C.Mem[Base+gameState:]) }
 
 // Heap is the end of the memory in use, from Base.
 func (m *Machine) Heap() []byte { return m.C.Mem[Base:m.heap] }

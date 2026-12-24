@@ -1,7 +1,8 @@
 # Pinball Illusions native
 
 A native port of the DOS game Pinball Illusions (1995). Early work: the
-original program is taken apart, nothing is playable yet.
+original program is taken apart and its four tables run natively in a
+development build, without sound, menu or options.
 
 The game files are not included and never will be. You need your own copy.
 

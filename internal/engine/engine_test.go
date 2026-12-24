@@ -1,0 +1,66 @@
+//go:build recomp
+
+package engine
+
+import (
+	"os"
+	"testing"
+
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
+
+	"pinballillusions/build/gen"
+	"pinballillusions/internal/dos"
+)
+
+// TestPlay starts a game on every table through the host's interface and
+// shoots the ball. PI_GAME_DIR is the unpacked game.
+func TestPlay(t *testing.T) {
+	dir := os.Getenv("PI_GAME_DIR")
+	if dir == "" {
+		t.Skip("PI_GAME_DIR is not set")
+	}
+	ns := int64(0)
+	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, 1, ns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	bytes := 0
+	run := func(frames int) {
+		for range frames {
+			ns = e.Next()
+			if err := e.Advance(ns, func(p []byte) error { bytes += len(p); return nil }); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for table := range uint32(TableCount) {
+		run(100)
+		if s := e.State(); s.Table != table || s.Mode != modeAttract {
+			t.Fatalf("table %d: not in the attract mode: %+v", table, s)
+		}
+		e.Key(keyF1)
+		run(200)
+		if s := e.State(); s.Mode != modePlaying {
+			t.Fatalf("table %d: no game started: %+v", table, s)
+		}
+		e.SetAction(hostabi.Spring, true)
+		run(40)
+		e.SetAction(hostabi.Spring, false)
+		run(300)
+		if s := e.State(); s.Done || e.Err() != nil {
+			t.Fatalf("table %d ended: %v", table, e.Err())
+		}
+		e.Suspend()
+		tick := e.State().Tick
+		run(50)
+		if e.State().Tick != tick {
+			t.Fatal("the game runs while suspended")
+		}
+		e.Resume(ns)
+		e.Key(keyTab)
+	}
+	if want := 4 * 640 * SampleRate / TickHz * 4; float64(bytes) < want*0.99 || float64(bytes) > want*1.01 {
+		t.Fatalf("%d bytes of sound, want about %.0f", bytes, want)
+	}
+}
