@@ -23,6 +23,8 @@ func (m *Machine) interrupt(n byte) {
 		m.stop("the program ended, code %d", c.AL())
 	case n == 0x10:
 		m.VGA.BIOSMode(c.AX())
+	case n == 0x2F && c.AX() == 0x1510 && m.audio != nil:
+		m.audio.mscdex(m)
 	case n == 0x2F:
 		c.SetBX(0) // no MSCDEX: no CD music
 	default:
@@ -105,8 +107,15 @@ func (m *Machine) loadFile(name string) {
 // sound is the sound driver's one entry, function number in EAX.
 func (m *Machine) sound() {
 	c := m.C
-	if c.EAX == 0x0E || c.EAX == 0x0F {
-		m.callbacks[c.EAX] = far{c.ES, c.EDX}
+	switch c.EAX {
+	case 0x0E, 0x0F, 0x11:
+		if delete(m.callbacks, c.EAX); c.EDX != 0xFFFFFFFF {
+			m.callbacks[c.EAX] = far{c.ES, c.EDX}
+		}
+	default:
+		if m.audio != nil {
+			m.audio.call(m)
+		}
 	}
 	c.CF = false
 	c.RetFar()

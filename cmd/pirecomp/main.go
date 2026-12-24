@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/binary"
 	"errors"
 	"flag"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 
 	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
+	"pinballillusions/internal/sound"
 )
 
 type key struct {
@@ -56,6 +58,8 @@ func main() {
 	shots := flag.String("shots", "", "comma list of frames to save as pictures")
 	mem := flag.String("mem", "", "FRAME:FILE, save the memory at a frame")
 	out := flag.String("out", "build", "folder for the pictures")
+	music := flag.String("music", "", "cd or mod: run with sound, unlike the oracle")
+	wav := flag.String("wav", "", "file for the sound, with -music")
 	flag.Parse()
 
 	keys, err := parseKeys(*keySpec)
@@ -76,6 +80,15 @@ func main() {
 		w = bufio.NewWriter(f)
 		defer w.Flush()
 	}
+	var audio *dos.Audio
+	var pcm []byte
+	if *music != "" {
+		if audio, err = m.NewAudio(*music == "cd"); err != nil {
+			log.Fatal(err)
+		}
+		defer audio.Close()
+	}
+	playing := ""
 	shot := map[string]bool{}
 	for _, s := range strings.Split(*shots, ",") {
 		shot[s] = true
@@ -83,6 +96,16 @@ func main() {
 	memFrame, memFile, _ := strings.Cut(*mem, ":")
 	m.OnFrame = func(m *dos.Machine) bool {
 		n := strconv.Itoa(m.Frame)
+		if audio != nil {
+			p := audio.Render((m.Frame+1)*sound.Rate/70 - m.Frame*sound.Rate/70)
+			if *wav != "" {
+				pcm = append(pcm, p...)
+			}
+			if s := audio.String(); s != playing {
+				playing = s
+				fmt.Printf("frame %d: %s\n", m.Frame, s)
+			}
+		}
 		if shot[n] {
 			save(m, filepath.Join(*out, "shot_"+n+".png"))
 		}
@@ -110,6 +133,23 @@ func main() {
 		return
 	}
 	fmt.Println(m.Frame, "frames")
+	if *wav != "" {
+		if err := writeWAV(*wav, pcm); err != nil {
+			log.Fatal(err)
+		}
+	}
+}
+
+// writeWAV writes 16-bit stereo.
+func writeWAV(path string, pcm []byte) error {
+	h := []byte("RIFF")
+	h = binary.LittleEndian.AppendUint32(h, uint32(36+len(pcm)))
+	h = append(h, "WAVEfmt \x10\x00\x00\x00\x01\x00\x02\x00"...)
+	h = binary.LittleEndian.AppendUint32(h, sound.Rate)
+	h = binary.LittleEndian.AppendUint32(h, sound.Rate*4)
+	h = append(h, "\x04\x00\x10\x00data"...)
+	h = binary.LittleEndian.AppendUint32(h, uint32(len(pcm)))
+	return os.WriteFile(path, append(h, pcm...), 0o644)
 }
 
 func save(m *dos.Machine, path string) {

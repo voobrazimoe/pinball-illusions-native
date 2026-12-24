@@ -78,6 +78,7 @@ type Machine struct {
 	vectors      map[byte]far
 	callbacks    map[uint32]far
 	timer        bool
+	audio        *Audio // nil for a silent machine
 }
 
 // Load reads the unpacked game in dir and prepares table (1 to 4).
@@ -148,7 +149,16 @@ func (m *Machine) hook(addr uint32) bool {
 	switch addr {
 	case menu:
 		c.SetAL(uint8(m.table - 1))
+		if m.audio != nil {
+			m.audio.tracks(m)
+		}
 		return true
+	case startTrack:
+		return m.audio != nil && m.audio.first(m)
+	case musicFrame:
+		if m.audio != nil {
+			m.audio.frame(m)
+		}
 	case frameWait:
 		for c.Mem[Base+frameDone] != 0xFF {
 			m.endFrame()
@@ -166,12 +176,22 @@ func (m *Machine) endFrame() {
 	m.Frame++
 	for _, f := range []uint32{0x0E, 0x0F} {
 		if a, ok := m.callbacks[f]; ok {
-			m.C.Push(uint32(m.C.CS))
-			m.C.Push(frameWait)
-			m.C.Far(a.sel, a.off)
+			m.callback(a)
 		}
 	}
 }
+
+// callback calls a routine that the game gave the sound driver.
+func (m *Machine) callback(f far) {
+	m.C.Push(uint32(m.C.CS))
+	m.C.Push(frameWait)
+	m.C.Far(f.sel, f.off)
+}
+
+func (m *Machine) get16(a uint32) uint16    { return binary.LittleEndian.Uint16(m.C.Mem[Base+a:]) }
+func (m *Machine) get32(a uint32) uint32    { return binary.LittleEndian.Uint32(m.C.Mem[Base+a:]) }
+func (m *Machine) put16(a uint32, v uint16) { binary.LittleEndian.PutUint16(m.C.Mem[Base+a:], v) }
+func (m *Machine) put32(a uint32, v uint32) { binary.LittleEndian.PutUint32(m.C.Mem[Base+a:], v) }
 
 // Key does what the game's keyboard interrupt (A076h) does with a key.
 // Extended keys have bit 7 set.
@@ -187,7 +207,7 @@ func (m *Machine) Key(code uint8, down bool) {
 }
 
 // State is the state the game is in.
-func (m *Machine) State() uint16 { return binary.LittleEndian.Uint16(m.C.Mem[Base+gameState:]) }
+func (m *Machine) State() uint16 { return m.get16(gameState) }
 
 // Heap is the end of the memory in use, from Base.
 func (m *Machine) Heap() []byte { return m.C.Mem[Base:m.heap] }

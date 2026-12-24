@@ -4,6 +4,7 @@ package engine
 
 import (
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
@@ -20,22 +21,30 @@ func TestPlay(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	ns := int64(0)
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, 1, ns)
+	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, 1, false, ns)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	bytes := 0
+	bytes, loud := 0, false
 	run := func(frames int) {
 		for range frames {
 			ns = e.Next()
-			if err := e.Advance(ns, func(p []byte) error { bytes += len(p); return nil }); err != nil {
+			if err := e.Advance(ns, func(p []byte) error {
+				bytes += len(p)
+				loud = loud || slices.ContainsFunc(p, func(b byte) bool { return b != 0 })
+				return nil
+			}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	for table := range uint32(TableCount) {
+		loud = false
 		run(100)
+		if !loud {
+			t.Fatalf("table %d: no music", table)
+		}
 		if s := e.State(); s.Table != table || s.Mode != modeAttract {
 			t.Fatalf("table %d: not in the attract mode: %+v", table, s)
 		}

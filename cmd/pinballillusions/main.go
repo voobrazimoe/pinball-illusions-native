@@ -22,8 +22,12 @@ import (
 func run() error {
 	game := flag.String("game", "", "folder of the unpacked game (default: game beside the program)")
 	table := flag.Int("table", 1, "table to start with, 1 to 4")
+	music := flag.String("music", "cd", "cd: CD tracks where the CD version plays them; mod: only the modules (F9 changes it)")
 	duration := flag.Duration("duration", 0, "close after this long (smoke tests)")
 	flag.Parse()
+	if *music != "cd" && *music != "mod" {
+		return fmt.Errorf("-music is cd or mod, not %q", *music)
+	}
 	if *game == "" {
 		exe, err := os.Executable()
 		if err != nil {
@@ -33,7 +37,7 @@ func run() error {
 	}
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
-	core, err := engine.Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, *game, *table, clock())
+	core, err := engine.Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, *game, *table, *music == "cd", clock())
 	if err != nil {
 		return err
 	}

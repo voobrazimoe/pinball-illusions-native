@@ -21,13 +21,17 @@ func (e *Engine) SetAction(action uint32, down bool) error {
 	return nil
 }
 
-// Key presses a DOS make code for a few frames; Tab goes to the next table.
+// Key presses a DOS make code for a few frames; Tab goes to the next table,
+// F9 changes between the CD's music and the modules.
 func (e *Engine) Key(code uint8) {
 	switch {
 	case code == keyTab:
 		if err := e.setTable(e.table%TableCount+1, e.now); err != nil {
 			e.failed = err
 		}
+	case code == keyF9:
+		e.useCD = !e.useCD
+		e.audio.SetCD(e.useCD)
 	case !e.ended:
 		e.m.Key(code, true)
 		e.pulses[code] = pulse

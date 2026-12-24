@@ -33,22 +33,28 @@ frame, all of the program's memory, the video memory and the palette. They
 are the same over 5000 frames on each table, two of them with two players.
 
 This covers play and the attract mode in the default video mode. The intro,
-the table menu, the options, the other video modes, sound and CD music are
-not part of it yet.
+the table menu, the options and the other video modes are not part of it yet.
+The comparison runs without sound; [sound](sound.md) has its own.
+
+`-music mod` or `-music cd` runs `pirecomp` with sound, prints what plays and
+saves it with `-wav FILE`.
 
 ## Playing it
 
 `cmd/pinballillusions` is the game in a window on Windows and Linux, on the
 desktop host shared with Pinball Fantasies and Pinball Dreams (the `trilogy`
-Go module). It is a development build: silent, without the menu and options.
+Go module). It is a development build without the menu and options.
 
     CGO_ENABLED=0 GOOS=windows go build -tags recomp -trimpath -ldflags=-H=windowsgui \
         -o build/PinballIllusions.exe ./cmd/pinballillusions
 
 It looks for the unpacked game in `game` beside the program, or where `-game`
 says. F1 to F8 start a game for that many players, Shift are the flippers,
-Down the plunger, Space a nudge, P pauses, Tab goes to the next table.
+Down the plunger, Space a nudge, P pauses, Tab goes to the next table, F9
+changes between [CD music and modules](sound.md).
 
     PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
 
-starts a game on every table through the host's interface.
+starts a game on every table through the host's interface. With
+`PI_CD_GAME_DIR`, a game folder that has the CD's tracks, it also changes
+between the CD and the modules.

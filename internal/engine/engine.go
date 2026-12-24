@@ -12,6 +12,7 @@ import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 
 	"pinballillusions/internal/dos"
+	"pinballillusions/internal/sound"
 )
 
 const (
@@ -19,7 +20,7 @@ const (
 	// TickHz is the refresh of the 350-line mode; the original's sound
 	// driver runs the game once per refresh.
 	TickHz     = 70.086
-	SampleRate = 48000
+	SampleRate = sound.Rate
 
 	// host modes (hostabi, PF_MODE_*)
 	modeStartup = 0
@@ -37,6 +38,7 @@ const (
 	keyRight = 0x36
 	keySpace = 0x39
 	keyF1    = 0x3B
+	keyF9    = 0x43
 	keyEsc   = 0x01
 )
 
@@ -50,6 +52,8 @@ type Engine struct {
 	table int // 1 to 4
 
 	m      *dos.Machine
+	audio  *dos.Audio
+	useCD  bool
 	run    chan bool // true: run one frame; false: stop
 	done   chan bool // closed when the program has ended
 	ended  bool
@@ -70,8 +74,9 @@ type Engine struct {
 var _ hostabi.Core = (*Engine)(nil)
 
 // Load starts table (1 to 4) of the unpacked game in data on host clock ns.
-func Load(prog dos.Program, data string, table int, ns int64) (*Engine, error) {
-	e := &Engine{prog: prog, data: data, pulses: map[uint8]int{}}
+// With useCD, CD tracks play where the CD version has them and there are any.
+func Load(prog dos.Program, data string, table int, useCD bool, ns int64) (*Engine, error) {
+	e := &Engine{prog: prog, data: data, useCD: useCD, pulses: map[uint8]int{}}
 	return e, e.setTable(table, ns)
 }
 
@@ -80,8 +85,12 @@ func (e *Engine) setTable(table int, ns int64) error {
 	if err != nil {
 		return err
 	}
+	audio, err := m.NewAudio(e.useCD)
+	if err != nil {
+		return err
+	}
 	e.stop()
-	e.table, e.m, e.ended = table, m, false
+	e.table, e.m, e.audio, e.ended = table, m, audio, false
 	clear(e.pulses)
 	run, done := make(chan bool), make(chan bool)
 	e.run, e.done = run, done
@@ -110,7 +119,11 @@ func (e *Engine) wait() {
 }
 
 func (e *Engine) stop() {
-	if e.m == nil || e.ended {
+	if e.m == nil {
+		return
+	}
+	e.audio.Close()
+	if e.ended {
 		return
 	}
 	e.run <- false
@@ -130,7 +143,7 @@ func (e *Engine) step() {
 	e.wait()
 	e.ticks++
 	total := uint64(float64(e.ticks) * SampleRate / TickHz)
-	e.pcm = append(e.pcm, make([]byte, 4*(total-e.samples))...) // no sound yet
+	e.pcm = append(e.pcm, e.audio.Render(int(total-e.samples))...)
 	e.samples = total
 }
 
