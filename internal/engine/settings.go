@@ -32,7 +32,6 @@ func (e *Engine) readSettings() error {
 	e.music, _ = music.Parse(keys[musicKey])
 	// before there was tracks, music had its values
 	e.useCD = keys[tracksKey] != "mod" && keys[musicKey] != "mod"
-	e.holdPlunger = keys[plungerKey] == "hold"
 	e.fullTable = keys[viewKey] == "table"
 	e.matrixTop = keys[matrixKey] == "top"
 	for i, name := range crtNames {

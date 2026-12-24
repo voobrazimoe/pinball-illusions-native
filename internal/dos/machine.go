@@ -37,7 +37,6 @@ const (
 	drawn     = 0x298EE // after it: balls, flippers and lamps are drawn
 	retrace   = 0x6E26  // the intro's wait for it
 	menuWait  = 0x25C6  // in the menu's wait for the frame callback
-	launch    = 0x2F354 // subtracts LaunchSpeed from the ball's speed at EDI+10h
 
 	clock = 4200 // units of Machine.time in a second
 
@@ -74,9 +73,6 @@ const (
 	StateServe   = 6 // the ball waits at the plunger
 	StateLost    = 7
 )
-
-// LaunchSpeed is what the plunger gives a ball.
-const LaunchSpeed = 0x1770
 
 // Program is what the translation offers.
 type Program struct {
@@ -121,9 +117,6 @@ type Machine struct {
 	Save   func([]byte)
 	// SkipIntro goes to the menu as if a key were pressed in the intro.
 	SkipIntro bool
-	// Force is the speed of the next launch, or 0 for LaunchSpeed, the only
-	// one that the original has.
-	Force uint16
 
 	prog      Program
 	dir       string
@@ -241,11 +234,6 @@ func (m *Machine) hook(addr uint32) bool {
 		}
 		if m.audio != nil {
 			m.audio.menuFrame(m)
-		}
-	case launch:
-		if m.Force != 0 {
-			m.put16(c.EDI+0x10, m.get16(c.EDI+0x10)+LaunchSpeed-m.Force)
-			m.Force = 0
 		}
 	case startTrack:
 		return m.audio != nil && m.audio.first(m)

@@ -52,6 +52,7 @@ func (k *checker) compare(r port.Routine) {
 	c.Mem, c.Ports = mem, nil
 	c.Push(0xFFFFFFFF)
 	c.Call(r.Addr)
+	c.Resume(0xFFFFFFFF)
 	c.Ports = ports
 	k.calls[r.Name]++
 	for _, s := range scratch {

@@ -88,13 +88,13 @@ func (g *Game) reflect(b ball, in, along int16) (int16, int16) {
 
 // A bumper's or slingshot's record.
 const (
-	hitNow   = 0x00
-	hitTimer = 0x01
-	hitSound = 0x02 // address of the effect
-	hitScore = 0x06
-	hitLamp  = 0x16
+	hitNow    = 0x00
+	hitTimer  = 0x01
+	hitSound  = 0x02 // address of the effect
+	hitScript = 0x06
+	hitPoints = 0x16 // the end of them
 
-	hitFrames = 6 // until it can score again
+	hitFrames = 6 // until it can be hit again
 )
 
 // hitRecord finds record n, from 1, of a list, and tells whether it is ready.
@@ -104,11 +104,10 @@ func (g *Game) hitRecord(list uint32, n uint8) (rec uint32, ready bool) {
 	return rec, g.d8(rec+hitTimer) == 0
 }
 
-// hitLight lights the lamp of a record.
-func (g *Game) hitLight(rec uint32) {
+// hitPay gives the points of a record.
+func (g *Game) hitPay(rec uint32) {
 	g.p8(rec+hitTimer, hitFrames)
-	g.p32(regA3, rec+hitLamp)
-	g.keep(func() { g.original(0x2FD11) })
+	g.addScore(rec + hitPoints)
 }
 
 func (g *Game) hitBumper(n uint8) {
@@ -116,11 +115,8 @@ func (g *Game) hitBumper(n uint8) {
 	if !ready {
 		return
 	}
-	g.hitLight(rec)
-	if score := g.d32(rec + hitScore); score != 0 {
-		g.p32(regA0, score)
-		g.keep(func() { g.original(0x2FE8E) })
-	}
+	g.hitPay(rec)
+	g.showAny(g.d32(rec + hitScript))
 	if a := g.d32(rec + hitSound); a != 0 {
 		g.keep(func() { g.sound(a) })
 	}
@@ -132,7 +128,7 @@ func (g *Game) hitSling(n uint8) {
 	if !ready {
 		return
 	}
-	g.hitLight(rec)
+	g.hitPay(rec)
 	if a := g.d32(rec + hitSound); a != 0 {
 		g.keep(func() { g.sound(a) })
 	}

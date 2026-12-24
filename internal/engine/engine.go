@@ -70,11 +70,6 @@ type Engine struct {
 	audio *dos.Audio
 	useCD bool
 
-	holdPlunger bool // the launch depends on how long the plunger is held
-	pulled      bool
-	pull        int // frames, while a ball waits
-	mouse       mousePull
-
 	music        music.Mode
 	crt          uint32
 	crtSupported bool
@@ -159,7 +154,6 @@ func (e *Engine) launch(from Start, ns int64) error {
 	}
 	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
-	e.pulled, e.mouse = false, mousePull{}
 	audio.Mode = e.music
 	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
@@ -226,7 +220,6 @@ func (e *Engine) step() {
 		delete(e.pulses, k)
 		e.m.Key(k, false)
 	}
-	e.pullPlunger()
 	length := e.frame()
 	e.due += length
 	e.samples += length * SampleRate / 1e9

@@ -48,7 +48,11 @@ saves it with `-wav FILE`.
 what the game does. So far it has the physics: what a ball touches (`touch`),
 how it bounces (`bounce`, with the flippers' push, bumpers and slingshots), its
 movement and balls that hit each other (`step`, `hit`), nudges, tilt and the
-flippers (`controls`). A routine works on the program's memory like the
+flippers (`controls`). And it has the rules of the tables: lanes, ramps and
+holes, targets (`rules`), goals, counters and values that change by themselves
+(`goals`), the scripts and modes (`script`), points (`score`) and blinking
+lamps (`lamps`). The table's data says what counts when; the code only runs
+it. A routine works on the program's memory like the
 original, so the rest of the translation runs beside it. `PORTS` in
 `tools/x86go.py` lists the addresses; a new routine goes there and into
 `Routines` in `port.go`.
@@ -60,6 +64,10 @@ The game runs these by default, and the translation alone with
 - `TestPlay` runs every call both ways during a game and compares the memory.
 - `TestRandom` does it for up to three balls anywhere, close together, with
   random speeds, layers and keys.
+- `TestRules` collects the scripts, goals, counters, zones and targets that a
+  table's data leads to (about 700 commands and 100 goals each) and runs every
+  one with random players, counts and states. Kinds of goals that no table has
+  stay unchecked.
 - `TestSame` plays 4000 frames on each table with and without the port and
   compares memory and picture after each.
 
@@ -87,11 +95,8 @@ Enter pick a table or its information, and Esc quits.
 On a table, F1 to F8 start a game for that many players, Shift are the
 flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
 table, Esc and then Y leaves it for the menu. As in the original, the
-plunger always launches with the same force. P on the options screen changes
-that to a force that grows while Down is held, for up to 0.7 seconds, and a
-launch on release (`plunger=hold` in `settings.ini`); Enter still launches at
-full force. That is a deliberate addition. A ball lost soon after the
-launch comes back once by itself.
+plunger always launches at once and with the same force. A ball lost soon
+after the launch comes back once by itself.
 
 These keys are the port's, not the original's:
 
@@ -103,7 +108,7 @@ These keys are the port's, not the original's:
 | V | the whole table at once, or scrolling |
 | F10 | the options, except during a game |
 
-The mouse pulls the plunger back and lets it go forward or with its button.
+The mouse button launches the ball too.
 The whole table needs no drawing of its own: in every video mode the original
 keeps it in the video memory, with the display above it.
 

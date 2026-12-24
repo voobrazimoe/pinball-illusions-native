@@ -86,44 +86,39 @@ func TestSettings(t *testing.T) {
 	e.Close()
 }
 
-// TestMousePlunger pulls the plunger back with the mouse and lets go.
+// TestMousePlunger launches a ball with the mouse button.
 func TestMousePlunger(t *testing.T) {
 	dir := os.Getenv("PI_GAME_DIR")
 	if dir == "" {
 		t.Skip("PI_GAME_DIR is not set")
 	}
-	for _, button := range []bool{false, true} {
-		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
-		if err != nil {
-			t.Fatal(err)
-		}
-		run := func(frames int) {
-			for range frames {
-				ns = e.Next()
-				if err := e.Advance(ns, nil); err != nil {
-					t.Fatal(err)
-				}
+	ns := int64(0)
+	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	run := func(frames int) {
+		for range frames {
+			ns = e.Next()
+			if err := e.Advance(ns, nil); err != nil {
+				t.Fatal(err)
 			}
 		}
-		run(100)
-		e.Key(keyF1)
-		run(250)
-		if !e.State().MouseActive {
-			t.Fatal("the mouse does not work the plunger")
-		}
-		hostabi.MouseDelta(e, 0, 40)
-		if run(20); !e.m.Waiting() {
-			t.Fatal("the ball left while the plunger was pulled")
-		}
-		if button {
-			e.PlungerFire()
-		} else {
-			hostabi.MouseDelta(e, 0, -50)
-		}
-		if run(20); e.m.Waiting() || e.State().MouseActive {
-			t.Fatal("the ball did not leave")
-		}
-		e.Close()
+	}
+	run(100)
+	e.Key(keyF1)
+	run(250)
+	if !e.State().MouseActive {
+		t.Fatal("the mouse does not work the plunger")
+	}
+	hostabi.MouseDelta(e, 0, 40)
+	hostabi.MouseDelta(e, 0, -50)
+	if run(20); !e.m.Waiting() {
+		t.Fatal("moving the mouse launched the ball")
+	}
+	e.PlungerFire()
+	if run(20); e.m.Waiting() || e.State().MouseActive {
+		t.Fatal("the ball did not leave")
 	}
 }

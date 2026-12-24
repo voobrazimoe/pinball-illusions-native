@@ -8,18 +8,12 @@ import (
 
 // The options screen gets lines for settings of the port. The original's
 // cursor does not go there; each has a key. The first one goes where the
-// original's screen is blank, the others below it.
-const (
-	optionsRow, optionsLeft, optionsRight = 15, 25, 57
-
-	keyP = 0x19
-)
+// original's screen is blank, any others below it.
+const optionsRow, optionsLeft, optionsRight = 15, 25, 57
 
 // optionsKey does what a key does on the options screen, if it is one of ours.
 func (e *Engine) optionsKey(code uint8) bool {
 	switch code {
-	case keyP:
-		e.togglePlunger()
 	case keyM:
 		e.toggleMatrix()
 	default:
@@ -46,7 +40,6 @@ func (e *Engine) optionsPicture(img *image.Paletted) *image.Paletted {
 		return no
 	}
 	lines := [][2]string{
-		{"PLUNGER (PRESS P)", pick(e.holdPlunger, "HOLD", "FIXED")},
 		{"MATRIX (PRESS M)", pick(e.matrixTop, "TOP", "BOTTOM")},
 	}
 	v := e.m.VGA

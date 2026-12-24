@@ -58,10 +58,12 @@ func (v *VGA) InsertRow(row int) {
 	copy(v.Text[(row+1)*pitch:], v.Text[row*pitch:(textRows-1)*pitch])
 }
 
-// Print writes over text on the screen and keeps its colors.
+// Print writes over text on the screen, in the color that is where it starts.
 func (v *VGA) Print(row, column int, text string) {
+	at := v.Text[2*(row*textColumns+column):]
+	color := at[1]
 	for i := range len(text) {
-		v.Text[2*(row*textColumns+column+i)] = text[i]
+		at[2*i], at[2*i+1] = text[i], color
 	}
 }
 

@@ -20,11 +20,7 @@ func (e *Engine) SetAction(action uint32, down bool) error {
 	if e.ended || e.m.Screen() != dos.Table {
 		return nil
 	}
-	if action == hostabi.Spring {
-		e.spring(down)
-	} else {
-		e.hold(k, down)
-	}
+	e.hold(k, down)
 	return nil
 }
 
@@ -109,5 +105,4 @@ func (e *Engine) Gamepad(kind, a, b int) error {
 	return nil
 }
 
-func (e *Engine) Release()            {}
-func (e *Engine) PlungerTarget(int32) {}
+func (e *Engine) Release() {}

@@ -50,6 +50,23 @@ func (g *Game) Routines() []Routine {
 		{Addr: 0x12C20, Name: "bounce", Run: of(g.bounce)},
 		{Addr: 0x133BF, Name: "step", Run: g.step},
 		{Addr: 0x144AD, Name: "controls", Run: g.controls},
+		{Addr: 0x2C1DA, Name: "zones", Run: g.zones},
+		{Addr: 0x2C7FC, Name: "triggers", Run: g.triggers},
+		{Addr: 0x2CB69, Name: "countDown", Run: g.countDown},
+		{Addr: 0x2CBCF, Name: "waitTimers", Run: g.waitTimers},
+		{Addr: 0x2ECCE, Name: "blink", Run: func() { g.blink(g.d32(regA2), g.d16(regD0)) }},
+		{Addr: 0x2ED20, Name: "blinkLamps", Run: g.blinkLamps},
+		{Addr: 0x2CD3C, Name: "mode", Run: g.mode},
+		{Addr: 0x2D080, Name: "scripts", Run: g.scripts},
+		{Addr: 0x2D916, Name: "reach", Run: func() { g.reach(g.d32(regA2)) }},
+		{Addr: 0x2E8CD, Name: "openGoals", Run: g.openGoals},
+		{Addr: 0x2EAC9, Name: "slides", Run: g.slides},
+		{Addr: 0x2EDD8, Name: "blinkGroups", Run: g.blinkGroups},
+		{Addr: 0x2F2AF, Name: "launch", Run: g.launch},
+		{Addr: 0x2FBBF, Name: "addPoints", Run: func() { g.addPoints(g.d32(regA3)) }},
+		{Addr: 0x2FD11, Name: "addScore", Run: func() { g.addScore(g.d32(regA3)) }},
+		{Addr: 0x2FE8E, Name: "show", Run: func() { g.show(g.d32(regA0)) }},
+		{Addr: 0x3007A, Name: "effect", Run: func() { g.effect(g.d32(regA0)) }},
 		{Addr: 0x29A5A, Name: "toPlunger", Run: func() { g.toPlunger(ball{g, g.d32(0x10)}) }},
 	}
 }
@@ -58,10 +75,13 @@ func (g *Game) Routines() []Routine {
 const (
 	regA0   = 0x00
 	regA1   = 0x04
+	regA2   = 0x08
 	regA3   = 0x0C
 	regBall = 0x10 // A4, nearly always the ball
 	regVars = 0x14 // A5, the variables
-	regEnd  = 0x40
+	regD0   = 0x20
+	regD6   = 0x38
+	regD7   = 0x3C
 )
 
 func (g *Game) d8(a uint32) uint8        { return g.mem[a] }
@@ -84,6 +104,7 @@ func (g *Game) original(addr uint32) {
 	const back = 0xFFFFFFFF // is no routine
 	g.c.Push(back)
 	g.c.Call(addr)
+	g.c.Resume(back)
 }
 
 // sound plays the effect that the record at a describes.

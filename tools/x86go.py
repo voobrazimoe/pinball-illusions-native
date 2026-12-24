@@ -35,12 +35,13 @@ HOOKS = {0x298BC: None,   # the wait for the next frame
          0x25C6: None,    # in the menu's wait for the next frame
          0x9DC7: None,    # the music's part of a frame
          0x9BE5: 0x9BEA,  # the call that starts the table's CD track
-         0x2F354: None,   # the ball is about to get its launching speed
          0x335: 0x33F,    # the call of the intro and menu; after the choice
          0x34F: None}     # a table was left
 
 # Routines that internal/port has in Go. A translated one asks for it first.
-PORTS = {0x1023E, 0x104A5, 0x10540, 0x12C20, 0x133BF, 0x144AD, 0x29A5A}
+PORTS = {0x1023E, 0x104A5, 0x10540, 0x12C20, 0x133BF, 0x144AD, 0x29A5A,
+         0x2C1DA, 0x2C7FC, 0x2CB69, 0x2CBCF, 0x2CD3C, 0x2D080, 0x2D916, 0x2E8CD, 0x2EAC9,
+         0x2ECCE, 0x2ED20, 0x2EDD8, 0x2F2AF, 0x2FBBF, 0x2FD11, 0x2FE8E, 0x3007A}
 
 R32 = {'eax', 'ebx', 'ecx', 'edx', 'esi', 'edi', 'ebp', 'esp'}
 SEG = {'cs', 'ds', 'es', 'fs', 'gs', 'ss'}
