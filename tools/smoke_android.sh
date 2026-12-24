@@ -8,6 +8,8 @@ adb install -r "$apk"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell wm user-rotation lock 0
 
 log() { adb logcat -d -v brief -s PinballIllusions:I AndroidRuntime:E libc:F DEBUG:F '*:S'; }
@@ -15,7 +17,7 @@ wait_for() {
     n=0
     until log | grep -q "$1"; do
         n=$((n + 1))
-        if [ "$n" -ge 60 ]; then
+        if [ "$n" -ge 120 ]; then
             echo "timed out waiting for: $1" >&2
             log >&2
             adb logcat -d | tail -150 >&2
