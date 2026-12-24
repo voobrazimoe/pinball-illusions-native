@@ -10,7 +10,7 @@ routine it replaces. The generated Go is made from your own copy, lives in
     go build -tags recomp -o build/pirecomp ./cmd/pirecomp
     build/pirecomp -game game -table 1 -frames 400 -keys 100:0x3b:1,104:0x3b:0 -shots 399
 
-`game` is the folder `tools/pmax.py` made. The keys and the dump are those of
+`game` is the unpacked game, from `cmd/piimport` or `tools/pmax.py`. The keys and the dump are those of
 [the oracle](oracle.md).
 
 - Each routine becomes a Go method with all the code its jumps reach. Which
@@ -128,8 +128,9 @@ Go module).
     CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui \
         -o build/PinballIllusions.exe ./cmd/pinballillusions
 
-It looks for the unpacked game in `game` beside the program, or where `-game`
-says. Space skips the intro and the credits. In the menu the cursor keys and
+The first start asks for the game and unpacks it into `userdata/Data`
+(`internal/install`); a folder `game` beside the program with the unpacked files
+is used as it is, and `-data-dir` names another place. Space skips the intro and the credits. In the menu the cursor keys and
 Enter pick a table or its information, and Esc quits.
 On a table, Enter starts a game, and adds a player until the first ball is
 launched, as in Pinball Fantasies. F1 to F8 set the number of players. Shift are the
@@ -165,13 +166,13 @@ leaving without saving takes them back.
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.
 
-On macOS, with a GOG installer:
+The packages are made by `tools/build_macos.sh`, `tools/build_linux.py` and
+`tools/package_release.py`, all three in `.github/workflows`. RecompLauncher
+changes the options in `settings.ini` (`internal/engine/launcher.go`).
 
     go run ./cmd/piimport setup_pinball_illusions.exe game
-    python3 tools/pmax.py game/ILLUSION.EXE game
-    tools/build_macos.sh game
 
-The app looks for the folder `game` beside itself, then asks.
+unpacks the game for tests and tools.
 
     PI_GAME_DIR=$PWD/game go test ./internal/engine
 

@@ -125,6 +125,7 @@ func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engi
 	if err := e.readSettings(); err != nil {
 		return nil, err
 	}
+	e.fromLauncher()
 	return e, e.launch(from, ns)
 }
 
@@ -136,6 +137,9 @@ func (e *Engine) save(record []byte) {
 	}
 	if err := settings.SaveFile(e.state, recordFile, record); err != nil {
 		fmt.Fprintln(os.Stderr, "Could not save the options and high scores:", err)
+	}
+	if err := e.toLauncher(); err != nil {
+		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
 	}
 }
 

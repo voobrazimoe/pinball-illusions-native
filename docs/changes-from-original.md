@@ -1,0 +1,21 @@
+# Changes from the original
+
+The port plays as the DOS CD version does. What it does differently, on purpose:
+
+- **Enter starts a game** and adds a player until the first ball is launched, as
+  in Pinball Fantasies. The original has the number pad's Enter for that, and
+  this one launches the ball, as it still does with the later balls.
+- **M has three steps**: music and jingles, jingles, effects only. The original
+  has on and off.
+- **CD tracks play to their end.** The original counts at most 61 of its 70
+  frames a second and would cut each one short.
+- **Music comes back after a game** on Babewatch and The Vikings, whose end
+  tunes stop for good in the original.
+- **The high resolutions always work**, so there is no message about the SVGA
+  card after the options.
+- **F10 opens the options.** In the original they are shown when it starts with
+  `/O`.
+- **The whole table** can be shown at once, and the score display put at the top
+  or the bottom.
+
+The options have rows for these: VIEW, MATRIX, MUSIC, TRACKS and CRT.

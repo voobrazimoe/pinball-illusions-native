@@ -35,9 +35,10 @@ func (e *Engine) hold(k uint8, down bool) {
 }
 
 // Key presses a DOS make code for a few frames. F10 opens the options, but not
-// during a game, which it would end. Enter starts a game, and adds a player until the first ball is launched, as
-// in Pinball Fantasies; the original has the number pad's for that, and
-// launches with this one, which is left for the later balls.
+// during a game, which it would end. Enter starts a game, and adds a player
+// until the first ball is launched, as in Pinball Fantasies; the original has
+// the number pad's for that, and launches with this one, which is left for the
+// later balls.
 func (e *Engine) Key(code uint8) {
 	// The hosts send 127 for every key without a code of their own, the
 	// flippers' Shift, Ctrl and Alt too. For the game that is a debugging

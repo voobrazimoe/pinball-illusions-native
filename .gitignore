@@ -11,3 +11,4 @@ build/
 *.gog
 *.iso
 __pycache__/
+release/

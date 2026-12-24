@@ -1,17 +1,132 @@
-# Pinball Illusions native
+# Pinball Illusions Native
 
-A native port of the DOS game Pinball Illusions (1995). Early work: the
-original program is taken apart and runs natively in a development build:
-intro, table menu, options, the four tables, sound and music.
+**English** | [Русский](README.ru.md)
 
-The game files are not included and never will be. You need your own copy.
+Native beta reimplementation of the DOS CD version of **Pinball Illusions** for modern Windows, Linux and macOS. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native) and [Pinball Dreams Native](https://github.com/voobrazimoe/pinball-dreams-native).
 
-- [Disassembly](docs/disassembly.md): how the original program is unpacked and
-  rebuilt byte for byte.
-- [Reference runs](docs/oracle.md): the original in an emulator, to check the
-  port against.
-- [The translation](docs/recomp.md): the original's code turned into Go, the
-  start of the port.
-- [The program around the tables](docs/program.md): intro, menu, options,
-  high scores and video modes.
-- [Sound and music](docs/sound.md): the sound driver, the modules and the CD.
+> **Important:** no game files are included. You need your own legally obtained copy of the DOS CD version (the GOG release works).
+
+## Quick start
+
+1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-illusions-native/releases). On Windows `pinballillusions.exe` alone is enough.
+2. Start it and choose the GOG installer `setup_….exe` (no need to run it), a GOG installation, a CD image or the folder with `ILLUSION.EXE`. A folder above works too.
+3. The files are checked and unpacked into the app's own storage. Your originals are never changed, and the question does not come back.
+
+The CD music is imported too if the copy has it as OGG files, as the GOG release does. Without it the game plays the same pieces from its modules.
+
+## Features
+
+- All four tables: Law 'n Justice, Babewatch, Extreme Sports and The Vikings, with their original rules, physics, multiball, video games, music and high scores.
+- The original intro, table menu with information about each table, and options screen.
+- Native builds for Windows, Linux and macOS, no emulator.
+- Scrolling view in the four original resolutions, or the whole table at once, with the score display at the top or the bottom.
+- CD tracks or modules, to change at any time.
+- Gamepads, CRT profiles (`LOTTES`, `HYLLIAN`, `PI`) and remembered fullscreen.
+- 1 to 8 players, as in the original.
+
+## Controls
+
+In the menu:
+
+| Key | Action |
+|---|---|
+| `F1`–`F4` | Select a table |
+| `Up` / `Down` | Move between the tables |
+| `Right` / `Left` | Choose the table's information or the game |
+| `Enter`, `Space` | Go there |
+| `F10` | Options |
+| `Esc` | Quit |
+
+On a table:
+
+| Key | Action |
+|---|---|
+| `F1`–`F8` | Start a game with 1–8 players |
+| `Enter` | Start a game; add a player before the first ball is launched; launch the later balls |
+| `Down Arrow`, mouse button | Launch the ball |
+| Left/right `Shift`, `Ctrl`, `Alt` (`Option` on macOS) | Left/right flippers |
+| `Space` | Nudge; repeated nudges can tilt |
+| `P` | Pause |
+| `V` | Whole table or scrolling view |
+| `M` | Cycle music modes: music and jingles, jingles, effects only |
+| `F9` | CD tracks or modules |
+| `S` | Cycle CRT profiles |
+| `Alt+Enter` (Windows/Linux) | Toggle borderless fullscreen |
+| `Option+Return`, `Command+F` or View → Toggle Full Screen (macOS) | Toggle native fullscreen |
+| `Esc`, then `Y` | Back to the menu |
+
+The launch always has the same force, as in the original.
+
+On macOS, `F1`–`F10` control brightness and volume unless `Fn` is held, so the digit keys `1`–`9` and `0` do the same as `F1`–`F10`. `Z` / `/` and Left / Right Arrow are alternate flipper keys. If your Mac reports the Shift sides reversed, enable **View → Swap Left/Right Shift**.
+
+On a gamepad:
+
+| Screen | Control | Action |
+|---|---|---|
+| Menu | D-pad, `A` | Choose and go there |
+| Menu | Start / Back | Options / quit |
+| Before a game | `A` or Start | Start a game |
+| Playing | Shoulders, triggers, D-pad left / right | Flippers |
+| Playing | `X` or D-pad down | Launch the ball |
+| Playing | `Y` or `B` | Nudge |
+| Playing | `A` | Add a player before the first launch |
+| Playing | Start / Back | Pause / leave |
+| Paused | `A` or Start / `B` or Back | Go on / leave |
+| Leave? | `A` / `B` | Yes / no |
+
+Names for the high scores are typed on a keyboard.
+
+## Options
+
+`F10` opens the options, except during a game. The original's: 3 or 5 balls, table angle, scrolling, the most balls in a multiball, tilt and resolution. The port adds the view, the place of the score display (each view keeps its own), music, tracks and the CRT profile.
+
+CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is not available, the picture is shown plain.
+
+## Where files go
+
+- **Windows and Linux:** imported files, settings and high scores go to `userdata/` beside the program, or to your user configuration folder if that place is not writable.
+- **macOS:** `~/Library/Application Support/Pinball Illusions/`, with the imported game in `Data` and scores and settings in `State`. Hold `Option` while the app starts to choose another copy.
+
+To name the game on the command line:
+
+```text
+pinballillusions.exe -data-dir "D:\Games\Pinball Illusions"
+```
+
+macOS 13 or later is required. The Mac app is ad-hoc signed and not notarized. The Linux package brings its own SDL2: make the AppImage executable and run it, or unpack the `tar.xz` and run `./AppRun`.
+
+## What is implemented
+
+The rules, ball physics, flippers, lamps, score display, video games, menu, intro and options are written by hand in Go, and checked against the original program routine by routine and frame by frame.
+
+This is not DOSBox and not a wrapper around the original executable. The original files are read as data; their x86 code is never executed.
+
+A few things differ on purpose. See [changes from the original](docs/changes-from-original.md).
+
+## Beta limitations
+
+- The Windows build has had little testing on physical Windows machines so far.
+- There is no Android build yet.
+- The floppy version is not supported.
+
+## Build and documentation
+
+Building needs Go, plus the Xcode command line tools on macOS or the SDL2 development files on Linux. No game files are needed.
+
+```sh
+CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui -o pinballillusions.exe ./cmd/pinballillusions
+python3 tools/build_linux.py
+tools/build_macos.sh
+```
+
+- [Changes from the original](docs/changes-from-original.md)
+- [The program around the tables](docs/program.md): intro, menu, options, high scores and video modes
+- [Sound and music](docs/sound.md)
+- [The translation and the tests](docs/recomp.md)
+- [Disassembly](docs/disassembly.md) and the [reference runs](docs/oracle.md)
+
+## License and game data
+
+Native code and project-authored material are released under the [MIT License](LICENSE), copyright (c) 2026 voobrazimoe.
+
+Pinball Illusions itself is not relicensed. The original game's data, artwork, music and trademarks are not covered by the MIT license, and this project claims no ownership of them.

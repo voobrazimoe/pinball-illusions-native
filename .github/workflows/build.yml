@@ -1,0 +1,60 @@
+name: Build
+on:
+  push:
+    paths-ignore: ['**.md', 'hints/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      # Tests that need the original game skip: it is never in CI.
+      - name: Tests
+        env:
+          CGO_LDFLAGS_ALLOW: '-l:.*'
+        run: |
+          export CGO_CFLAGS="$(pkg-config --cflags sdl2)"
+          go test ./...
+      - name: Linux package
+        run: |
+          python3 tools/build_linux.py
+          mkdir /tmp/linux && tar -xf release/PinballIllusions-Linux-x64.tar.xz -C /tmp/linux
+          /tmp/linux/AppRun -h
+          PF_APPIMAGE_BUNDLED=1 /tmp/linux/AppRun -h
+          release/PinballIllusions-x86_64.AppImage --appimage-extract-and-run -h
+      - name: Windows build
+        run: CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui -o pinballillusions.exe ./cmd/pinballillusions
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballIllusions-Windows-x64
+          path: pinballillusions.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballIllusions-Linux-x64
+          path: release/PinballIllusions-*
+          if-no-files-found: error
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - run: tools/build_macos.sh universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballIllusions-macOS-universal
+          path: build/macos-universal/Pinball Illusions.zip
+          if-no-files-found: error

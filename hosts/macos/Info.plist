@@ -5,9 +5,10 @@
 <key>CFBundleDisplayName</key><string>Pinball Illusions</string>
 <key>CFBundleIdentifier</key><string>io.github.voobrazimoe.pinball-illusions</string>
 <key>CFBundleExecutable</key><string>pinballillusions</string>
+<key>CFBundleIconFile</key><string>pi-icon.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>0.0.1</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>

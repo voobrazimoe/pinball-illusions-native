@@ -1,0 +1,427 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "voobrazimoe/pinball-illusions-native",
+  "name": "Pinball Illusions Native",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Pinball Illusions",
+      "help": "The CD folder of the DOS game (with ILLUSION.EXE), the GOG installation or the folder with the GOG installer (setup_....exe). The game is imported once into the launcher's data folder and never changed.",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "pinballillusions.exe",
+      "AppRun",
+      "Pinball Illusions.app"
+    ],
+    "args": [
+      "-data-dir={input:game}"
+    ]
+  },
+  "saves": [
+    "{data}/illusion.cfg",
+    "{data}/fullscreen.cfg",
+    "{data}/settings.ini"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/settings.ini"
+        }
+      ],
+      "new": {
+        "balls": "3",
+        "angle": "normal",
+        "multiball": "6",
+        "tilt": "normal",
+        "music": "on",
+        "tracks": "cd",
+        "fullscreen": "off",
+        "resolution": "360x350",
+        "scrolling": "medium",
+        "view": "scroll",
+        "matrix": "bottom",
+        "matrix-table": "top",
+        "crt": "off"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "balls",
+      "label": "Balls",
+      "help": "Balls per game, as in the game's options (F10).",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "3",
+          "set": {
+            "balls": "3"
+          }
+        },
+        {
+          "label": "5",
+          "set": {
+            "balls": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "balls": "3"
+      }
+    },
+    {
+      "id": "angle",
+      "label": "Table angle",
+      "help": "Normal is the original default; a higher angle makes the ball fall faster.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "Very low",
+          "set": {
+            "angle": "very-low"
+          }
+        },
+        {
+          "label": "Low",
+          "set": {
+            "angle": "low"
+          }
+        },
+        {
+          "label": "Normal",
+          "set": {
+            "angle": "normal"
+          }
+        },
+        {
+          "label": "High",
+          "set": {
+            "angle": "high"
+          }
+        },
+        {
+          "label": "Very high",
+          "set": {
+            "angle": "very-high"
+          }
+        }
+      ],
+      "defaults": {
+        "angle": "normal"
+      }
+    },
+    {
+      "id": "multiball",
+      "label": "Balls in a multiball",
+      "help": "The most balls that a multiball puts on the table.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "6",
+          "set": {
+            "multiball": "6"
+          }
+        },
+        {
+          "label": "3",
+          "set": {
+            "multiball": "3"
+          }
+        },
+        {
+          "label": "4",
+          "set": {
+            "multiball": "4"
+          }
+        },
+        {
+          "label": "5",
+          "set": {
+            "multiball": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "multiball": "6"
+      }
+    },
+    {
+      "id": "tilt",
+      "label": "Tilt",
+      "help": "Earthquake lets you shake the table as much as you like.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "Normal",
+          "set": {
+            "tilt": "normal"
+          }
+        },
+        {
+          "label": "Earthquake",
+          "set": {
+            "tilt": "earthquake"
+          }
+        }
+      ],
+      "defaults": {
+        "tilt": "normal"
+      }
+    },
+    {
+      "id": "music",
+      "label": "In-game music",
+      "help": "Music with jingles, jingles only, or effects only; M changes it in the game too.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "music": "on"
+          }
+        },
+        {
+          "label": "Jingles",
+          "set": {
+            "music": "jingles"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "music": "off"
+          }
+        }
+      ],
+      "defaults": {
+        "music": "on"
+      }
+    },
+    {
+      "id": "tracks",
+      "label": "Music from",
+      "help": "The CD's tracks, if your copy has them, or the game's modules; F9 changes it in the game too.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "CD",
+          "set": {
+            "tracks": "cd"
+          }
+        },
+        {
+          "label": "Modules",
+          "set": {
+            "tracks": "mod"
+          }
+        }
+      ],
+      "defaults": {
+        "tracks": "cd"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Fullscreen",
+      "help": "Start in fullscreen. The in-game fullscreen key changes it too.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "fullscreen": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "fullscreen": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "off"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "How much of the table is seen at once, as in DOS.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "320x240",
+          "set": {
+            "resolution": "320x240"
+          }
+        },
+        {
+          "label": "360x350",
+          "set": {
+            "resolution": "360x350"
+          }
+        },
+        {
+          "label": "640x480",
+          "set": {
+            "resolution": "640x480"
+          }
+        },
+        {
+          "label": "800x600",
+          "set": {
+            "resolution": "800x600"
+          }
+        }
+      ],
+      "defaults": {
+        "resolution": "360x350"
+      }
+    },
+    {
+      "id": "scrolling",
+      "label": "Scrolling",
+      "help": "How the picture follows the ball.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Medium",
+          "set": {
+            "scrolling": "medium"
+          }
+        },
+        {
+          "label": "Smooth",
+          "set": {
+            "scrolling": "smooth"
+          }
+        },
+        {
+          "label": "Fast",
+          "set": {
+            "scrolling": "fast"
+          }
+        }
+      ],
+      "defaults": {
+        "scrolling": "medium"
+      }
+    },
+    {
+      "id": "view",
+      "label": "View",
+      "help": "A picture that follows the ball, or the whole table at once; V changes it during play.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Scrolling",
+          "set": {
+            "view": "scroll"
+          }
+        },
+        {
+          "label": "Whole table",
+          "set": {
+            "view": "table"
+          }
+        }
+      ],
+      "defaults": {
+        "view": "scroll"
+      }
+    },
+    {
+      "id": "matrix",
+      "label": "Matrix, scrolling view",
+      "help": "Where the score display is.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Bottom",
+          "set": {
+            "matrix": "bottom"
+          }
+        },
+        {
+          "label": "Top",
+          "set": {
+            "matrix": "top"
+          }
+        }
+      ],
+      "defaults": {
+        "matrix": "bottom"
+      }
+    },
+    {
+      "id": "matrix-table",
+      "label": "Matrix, whole table",
+      "help": "Where the score display is.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Top",
+          "set": {
+            "matrix-table": "top"
+          }
+        },
+        {
+          "label": "Bottom",
+          "set": {
+            "matrix-table": "bottom"
+          }
+        }
+      ],
+      "defaults": {
+        "matrix-table": "top"
+      }
+    },
+    {
+      "id": "crt",
+      "label": "CRT",
+      "help": "A CRT look over the picture; S changes it during play. Off is the plain DOS image.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "crt": "off"
+          }
+        },
+        {
+          "label": "Lottes",
+          "set": {
+            "crt": "lottes"
+          }
+        },
+        {
+          "label": "Hyllian",
+          "set": {
+            "crt": "hyllian"
+          }
+        },
+        {
+          "label": "Pi",
+          "set": {
+            "crt": "pi"
+          }
+        }
+      ],
+      "defaults": {
+        "crt": "off"
+      }
+    }
+  ]
+}

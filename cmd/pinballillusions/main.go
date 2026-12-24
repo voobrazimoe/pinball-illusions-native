@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,39 +13,93 @@ import (
 	"time"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/desktop"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/launch"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
 
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/engine"
+	"pinballillusions/internal/install"
 )
 
 // app names the game's folder in the user's configuration folder.
 var app = storage.App{Folder: "pinballillusions", WindowsFolder: "PinballIllusions"}
 
+// importDialog is the first start without the game, as in the other two ports.
+func importDialog() launch.Game {
+	source := &install.Source{}
+	return launch.Game{
+		Title: "Pinball Illusions",
+		Text: "Pinball Illusions needs the original files.\n\n" +
+			"Choose the game's DOS or CD folder, a CD image,\n" +
+			"a GOG installation or the GOG installer\n" +
+			"(the file or the folder it is in).\n" +
+			"The originals stay unchanged.",
+		PickTitle: "Choose the Pinball Illusions folder, a GOG installation or the GOG installer",
+		Has:       source.Has,
+		Copy:      source.Copy,
+		Validate:  source.Check,
+	}
+}
+
+// gameDir finds the game: in what the player or RecompLauncher named, beside
+// the program (also in a folder "game" there), as an earlier import in state,
+// or through the import dialog.
+func gameDir(named, state string) (string, error) {
+	imported := filepath.Join(state, "Data")
+	if named != "" {
+		dir, err := filepath.Abs(named)
+		if err != nil {
+			return "", err
+		}
+		if install.Complete(dir) {
+			return dir, nil
+		}
+		if err := install.Import(dir, imported); err != nil {
+			return "", fmt.Errorf("%s: %w", named, err)
+		}
+		return imported, nil
+	}
+	places := []string{imported}
+	if root, err := storage.PortableRoot(); err == nil {
+		places = []string{root, filepath.Join(root, "game"), imported}
+	}
+	for _, dir := range places {
+		if install.Complete(dir) {
+			return dir, nil
+		}
+	}
+	dir, _, err := launch.Choose(importDialog(), imported)
+	return dir, err
+}
+
 func run() error {
-	game := flag.String("game", "", "folder of the unpacked game (default: game beside the program)")
-	configDir := flag.String("config-dir", "", "folder for settings and high scores (default: userdata beside the program)")
+	named := flag.String("data-dir", "", "folder with the game (DOS, CD, GOG or imported), a CD image or the GOG installer")
+	game := flag.String("game", "", "same as -data-dir")
+	configDir := flag.String("config-dir", "", "folder for settings, high scores and the imported game (default: userdata beside the program)")
 	table := flag.Int("table", 0, "table to start with, 1 to 4; 0 is the intro and the menu")
 	duration := flag.Duration("duration", 0, "close after this long (smoke tests)")
 	flag.Parse()
-	if *game == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return err
-		}
-		*game = filepath.Join(filepath.Dir(exe), "game")
+	if *named == "" {
+		*named = *game
 	}
-	dir, err := app.StateDirectory(*configDir)
+	state, err := app.StateDirectory(*configDir)
 	if err != nil {
 		return err
 	}
-	if err := storage.CheckSeparate(*game, dir); err != nil {
+	data, err := gameDir(*named, state)
+	if errors.Is(err, launch.ErrQuit) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := storage.CheckSeparate(data, state); err != nil {
 		return err
 	}
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
-	core, err := engine.LoadCore(dos.Program{}, *game, dir, engine.Start{Table: *table}, clock())
+	core, err := engine.LoadCore(dos.Program{}, data, state, engine.Start{Table: *table}, clock())
 	if err != nil {
 		return err
 	}
@@ -52,8 +107,12 @@ func run() error {
 	desktop.TabKey = 0x0F // for the menu's hidden greetings
 	desktop.LogicalSize = engine.Shape
 	o := desktop.Options{Clock: clock, Duration: *duration}
-	o.LoadFullscreen = func() (bool, error) { return settings.LoadFullscreen(dir) }
-	o.SaveFullscreen = func(on bool) error { return settings.SaveFullscreen(dir, on) }
+	load, save := settings.LoadFullscreen, settings.SaveFullscreen
+	if storage.Launched() {
+		load, save = settings.LoadLauncherFullscreen, settings.SaveLauncherFullscreen
+	}
+	o.LoadFullscreen = func() (bool, error) { return load(state) }
+	o.SaveFullscreen = func(on bool) error { return save(state, on) }
 	if a, err := desktop.OpenAudio(); err != nil {
 		fmt.Fprintln(os.Stderr, "Audio output unavailable:", err)
 	} else {
@@ -68,10 +127,7 @@ func run() error {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "Pinball Illusions:", err)
-		if exe, e := os.Executable(); e == nil { // Windows shows no console
-			os.WriteFile(filepath.Join(filepath.Dir(exe), "error.txt"), []byte(err.Error()+"\r\n"), 0o644)
-		}
+		report(err)
 		os.Exit(1)
 	}
 }
