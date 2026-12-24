@@ -417,12 +417,9 @@ func (g *Game) music(record uint32) {
 
 // showLayers copies the display to the screen, on every second row (27D0Ah).
 func (g *Game) showLayers() {
-	const (
-		screenAt = 0xB922 // a variable of the program
-		rows     = 16
-	)
+	const rows = 16
 	text, picture := g.c.Mem[g.layer(textLayer):], g.c.Mem[g.layer(pictureLayer):]
-	at := g.d32(screenAt)
+	at := g.d32(displayLeft)
 	for odd := range uint32(2) {
 		g.screen(2 * odd)
 		for y := range uint32(rows) {

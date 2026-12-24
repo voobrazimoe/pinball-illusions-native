@@ -29,6 +29,11 @@ func Install(c *x86.CPU, base uint32) *Game {
 	for _, r := range g.Routines() {
 		c.Ports[r.Addr] = r.Run
 	}
+	for addr, f := range map[uint32]func(){
+		onFrame: g.countFrame, onRetrace: g.moveScreen, onJingleEnd: func() { g.p8(jingleEnded, 0xFF) },
+	} {
+		c.Funcs[addr] = func() { f(); c.RetFar() }
+	}
 	return g
 }
 
@@ -47,6 +52,7 @@ type Routine struct {
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
 	list := []Routine{
+		{Addr: 0x0A323, Name: "playTable", Run: func() { g.playTable(g.c.AL()) }, Waits: true},
 		{Addr: 0x1023E, Name: "moveBalls", Run: g.moveBalls},
 		{Addr: 0x104A5, Name: "flipperSounds", Run: g.flipperSounds},
 		{Addr: 0x10540, Name: "touch", Run: of(func(b ball) { g.c.SF = !g.touch(b) }),
@@ -58,6 +64,7 @@ func (g *Game) Routines() []Routine {
 		{Addr: 0x2A976, Name: "setup", Run: g.setup, Waits: true},
 		{Addr: 0x2AA90, Name: "names", Run: g.names, Waits: true},
 		{Addr: 0x2B1DC, Name: "serve", Run: g.serve, Waits: true},
+		{Addr: 0x2B716, Name: "tilt", Run: g.tilt, Waits: true},
 		{Addr: 0x2B76E, Name: "play", Run: g.play, Waits: true},
 		{Addr: 0x2BAD5, Name: "relaunch", Run: g.relaunch, Waits: true},
 		{Addr: 0x2BB3E, Name: "again", Run: g.again, Waits: true},

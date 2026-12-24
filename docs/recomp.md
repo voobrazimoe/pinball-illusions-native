@@ -60,8 +60,10 @@ the balls, flippers and scrolling (`draw`), and lamps and targets (`pictures`,
 `tables` has what each table's module does itself: its setup and the bonus
 count, which is the same routine on all four with other data. `games` and
 `corridor` are the video games. `sound` asks the
-sound driver and the CD. Still translated is what happens before a table:
-loading and fading it in, intro, menu and options.
+sound driver and the CD. `load` gets a table's files and memory, runs its
+states and frees all of it; `screen` has the video modes, the table's picture
+and fading, and `flippers` makes the flippers' pictures and shapes. Still
+translated are the intro, the menu and the options.
 
 The table's data says what counts when; the code only runs it. The pictures of
 the balls are code in the original, one instruction for each pixel;
@@ -74,6 +76,7 @@ The game runs these by default, and the translation alone with
 `PI_PORT=translated`; `pirecomp` always runs the translation. The tests need
 `PI_GAME_DIR`, the unpacked game:
 
+- `TestVisits` goes from the menu to each table and back.
 - `TestPlay` runs every call both ways during a game and compares the memory.
 - `TestRandom` does it for up to three balls anywhere, close together, with
   random speeds, layers and keys.

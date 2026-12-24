@@ -51,6 +51,7 @@ CS, DS, FLAT, STACK_SEL, LOW_SEL, VIDEO_SEL = 0x08, 0x10, 0x18, 0x20, 0x28, 0x30
 
 AFTER_SETUP = 0x335       # call of the intro
 RETRACE = 0x6E26          # the intro's wait for the retrace
+FADE_FRAME = 0x3D372      # the same while a table is faded
 MENU_WAIT = 0x25C6        # in the menu's wait for the frame callback
 MENU_FRAMES = 0x1548
 MENU_KEYS = 0x340A        # the menu's keyboard interrupt
@@ -117,7 +118,7 @@ class Machine:
         u.hook_add(UC_HOOK_MEM_READ, self.on_vga_read, None, 0xA0000, 0xAFFFF)
         u.hook_add(UC_HOOK_MEM_INVALID, self.on_invalid)
         for at, f in ((AFTER_SETUP, self.skip_intro), (FRAME_WAIT, self.end_frame),
-                      (RETRACE, self.next_frame), (MENU_WAIT, self.menu_frame)):
+                      (RETRACE, self.next_frame), (FADE_FRAME, self.next_frame), (MENU_WAIT, self.menu_frame)):
             u.hook_add(UC_HOOK_CODE, self.guard(f), None, BASE + at, BASE + at)
 
     def path(self, name):

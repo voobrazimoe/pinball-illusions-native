@@ -37,6 +37,7 @@ const (
 	ballSeen   = 0xD5A // x and y of the ball that is followed
 
 	displayStart = 0xBAD2 // a variable of the program: where the picture begins
+	frameDone    = 0xBAD1 // set in the retrace
 )
 
 // scroll follows the lowest ball (301C9h).
@@ -84,7 +85,6 @@ func (g *Game) scrollTo(top uint16) {
 // waitFrame waits for the next picture and changes what moves (29889h).
 func (g *Game) waitFrame() {
 	const (
-		frameDone  = 0xBAD1
 		callbackNo = 0x2982A
 		wait       = 0x298BC // where the host takes over,
 		drawn      = 0x298EE // and may show the picture

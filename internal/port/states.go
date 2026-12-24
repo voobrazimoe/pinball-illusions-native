@@ -10,7 +10,7 @@ const (
 	stateServe
 	stateRelaunch // a ball was lost too early
 	stateAgain    // an extra ball
-	stateVideo
+	stateTilt
 
 	stateAttract = 1
 )
@@ -55,10 +55,9 @@ const (
 	serveMusic  = 0x292E
 	namesMusic  = 0x2936
 	recordMusic = 0x293A
-	videoMusic  = 0x293E
+	tiltMusic   = 0x293E
 	resetTable  = 0x2946 // routines of the table for a new game,
 	resetBall   = 0x294A // and for each ball
-	videoNext   = 0x2A75
 	timeShown   = 0x2A78
 )
 
@@ -101,6 +100,7 @@ const (
 	textAnyButton  = 0x2B6DA
 	textEscape     = 0x2B6FC
 	textDontMove   = 0x2BB2B
+	textTilt       = 0x2B761
 	textExtraBall  = 0x2BBB2
 	textOne        = 0x2B38A // PLAYER and its number
 	numberOne      = 0x2B39A
@@ -228,7 +228,7 @@ func (g *Game) serve() {
 		}
 	}
 	g.p16(v+timeShown, 0)
-	g.p8(v+videoNext, 0)
+	g.p8(v+tilted, 0)
 	g.setState(statePlay)
 }
 
@@ -290,9 +290,9 @@ func (g *Game) play() {
 		g.saveLamp()
 	}
 	g.join()
-	if g.d8(v+videoNext) != 0 {
-		g.music(g.d32(v + videoMusic))
-		g.setState(stateVideo)
+	if g.d8(v+tilted) != 0 {
+		g.music(g.d32(v + tiltMusic))
+		g.setState(stateTilt)
 	}
 }
 
@@ -312,6 +312,22 @@ func (g *Game) saveLamp() {
 		on = uint8(n & 1)
 	}
 	g.p8(lamp, on)
+}
+
+// tilt is a frame after too many nudges, when the flippers are off (2B716h).
+func (g *Game) tilt() {
+	v := g.vars()
+	g.p8(v+flippersOn, 0)
+	g.p16(v+ballsToCome, 0)
+	g.tableFrame()
+	g.moveBalls()
+	if g.lostAll() {
+		g.endBall()
+		return
+	}
+	g.rules()
+	g.clearDisplay()
+	g.print(textTilt)
 }
 
 // lostAll takes the balls that fell out of the table away, and tells whether
@@ -353,41 +369,57 @@ func (g *Game) lostAll() bool {
 	return false
 }
 
-// lost lets the display and the scripts finish after the last ball.
+// lost lets the display finish after the last ball, which comes back if it was
+// lost early.
 func (g *Game) lost() {
 	v := g.vars()
 	if lamp := g.d32(g.d32(v+againLamp) + 4); lamp != 0 {
 		g.p8(lamp, 0)
 	}
-	frame := func() {
-		g.tableFrame()
-		g.moveBalls()
-		g.rules()
-		g.pause()
-		g.runDisplay()
-		g.animate()
-	}
-	next := func(list, at uint32) uint32 { return g.d32(index(g.d32(v+list), int(g.s16(v+at)), 4)) }
-	busy := func() bool { return next(displayAll, displayAt) != 0 || g.d32(v+displayNow) != 0 }
-	if g.d16(v+saveTime) != 0 {
-		for frame(); busy(); {
-			frame()
-		}
-		if back := g.d32(v + backAnimation); back != 0 {
-			g.rewind(back)
-		}
-		g.p16(v+ballsToCome, g.d16(v+ballsToCome)+1)
-		g.setState(stateRelaunch)
+	if g.d16(v+saveTime) == 0 {
+		g.endBall()
 		return
 	}
+	for g.lostFrame(); g.displayBusy(); {
+		g.lostFrame()
+	}
+	if back := g.d32(v + backAnimation); back != 0 {
+		g.rewind(back)
+	}
+	g.p16(v+ballsToCome, g.d16(v+ballsToCome)+1)
+	g.setState(stateRelaunch)
+}
+
+// endBall lets the display and the scripts finish before the bonus (2B9F6h).
+func (g *Game) endBall() {
+	v := g.vars()
 	g.p8(v+modeEnds, 0xFF)
 	g.p8(overlay, 0xFF)
-	for frame(); busy() || next(showList, showNow) != 0 || g.d32(v+modeScript) != 0; {
-		frame()
+	for g.lostFrame(); g.displayBusy() || g.next(showList, showNow) != 0 || g.d32(v+modeScript) != 0; {
+		g.lostFrame()
 	}
 	g.p8(v+modeEnds, 0)
 	g.p8(overlay, 0)
 	g.setState(stateBonus)
+}
+
+func (g *Game) lostFrame() {
+	g.tableFrame()
+	g.moveBalls()
+	g.rules()
+	g.pause()
+	g.runDisplay()
+	g.animate()
+}
+
+// next is what comes next in a list with a place in it.
+func (g *Game) next(list, at uint32) uint32 {
+	v := g.vars()
+	return g.d32(index(g.d32(v+list), int(g.s16(v+at)), 4))
+}
+
+func (g *Game) displayBusy() bool {
+	return g.next(displayAll, displayAt) != 0 || g.d32(g.vars()+displayNow) != 0
 }
 
 // relaunch waits until a ball that was lost early is back in play (2BAD5h).
@@ -503,7 +535,7 @@ func (g *Game) bonus() {
 	g.p8(v+betweenBall, 0xFF)
 	g.p8(v+gameOver, 0)
 	g.countBonus()
-	g.p8(v+videoNext, 0)
+	g.p8(v+tilted, 0)
 	g.p16(v+timeShown, 0)
 	rec := g.record()
 	if n := g.d8(rec + extraBalls); n != 0 {
@@ -573,7 +605,7 @@ func (g *Game) newBonus() {
 // countBonus shows the bonus and gives it (2BD95h).
 func (g *Game) countBonus() {
 	v := g.vars()
-	if g.d8(v+videoNext) == 0 {
+	if g.d8(v+tilted) == 0 {
 		for i := range uint32(4) {
 			g.p32(v+bonusSum-8+4*i, 0)
 		}

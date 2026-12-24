@@ -45,9 +45,11 @@ the picture in the middle. `internal/vga` has such modes at 2Eh and 30h.
 
 ## Menu
 
-The cubes, tubes and rings behind the menu are drawn by code that the program
-writes for each picture (2E35h, 2F14h): 16-bit moves in a straight line.
-`x86.CPU.Small` runs it.
+The turning cubes, tubes and rings behind the menu are pictures, 46 of each
+with 32x32 pixels, in `chooser\cube.rix`, `tube.rix` and `torus.rix`. The game
+tiles the screen with one of them and moves the whole (29FFh). The texts above
+them are drawn by code that the program writes for each page (2E35h, 2F14h):
+16-bit moves in a straight line. `x86.CPU.Small` runs it.
 
 The menu's routines are called through pointers that have the sum of the
 code's own bytes added (4CF2h), so changed code does not run.

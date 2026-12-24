@@ -26,13 +26,22 @@ const (
 
 // Functions of the driver.
 const (
+	drvInit   = 0x00
+	drvStart  = 0x01
 	drvPause  = 0x02 // and goes on
+	drvSilent = 0x03
+	drvLoad   = 0x04
+	drvUnload = 0x05
 	drvPoll   = 0x06 // tells the program of a jingle's end
 	drvSample = 0x07
 	drvPlay   = 0x08
 	drvRaw    = 0x09
 	drvJingle = 0x0A
+	drvEnd    = 0x0B
 	drvVolume = 0x0C
+	drvFrame  = 0x0E // calls a routine once per frame,
+	drvScreen = 0x0F // another in the retrace,
+	drvEnded  = 0x11 // and one when a jingle has ended
 	drvBusy   = 0x12
 )
 
@@ -263,6 +272,89 @@ func (g *Game) musicFrame() {
 	}
 	g.p16(v+musicStart, 0)
 	g.driver(drvPoll)
+}
+
+// startDriver loads the driver and the table's modules (9AB9h).
+func (g *Game) startDriver() {
+	const (
+		name    = 0x98A8
+		modules = 0x98D5 // the names of both
+		second  = 0x98E9
+	)
+	c := g.c
+	c.EDX = name
+	g.service(pmaxFiles, driverName)
+	g.load(name, driverFile)
+	c.SetBX(g.d16(driverFile))
+	c.SetDX(0x409A) // as code
+	c.ECX = 0
+	g.service(pmaxSystem, copySelector)
+	g.p32(driverEntry, 0)
+	g.p16(driverSelector, c.AX())
+	g.driver(drvInit) // the original passes services that the host's needs not
+	g.callback(drvEnded, onJingleEnd)
+
+	for i, name := range []uint32{modules, second} {
+		if i == 1 && g.d8(tableNumber) == oneModule {
+			break
+		}
+		c.SetES(c.DS)
+		c.SetBL(uint8(i))
+		c.EDX = name
+		g.driver(drvLoad)
+	}
+	g.playModule(drvPlay, 1, 0)
+}
+
+// Routines that the driver calls.
+const (
+	onFrame     = 0xB99C
+	onRetrace   = 0xB9B9
+	onJingleEnd = 0x9CD4
+)
+
+func (g *Game) callback(function, routine uint32) {
+	g.c.SetES(g.c.CS)
+	g.c.EDX = routine
+	g.driver(function)
+}
+
+// startMusic starts the driver's timer and the table's first music (9B92h).
+func (g *Game) startMusic() {
+	const (
+		firstMusic = 0xF470 // points to a record: its track and level
+		moduleTo   = 0x9BE5 // the host starts the module instead of the track
+	)
+	g.callback(drvFrame, onFrame)
+	g.c.ECX = g.d32(frameTimer)
+	g.callback(drvScreen, onRetrace)
+	g.setModuleVolume(0)
+	first := g.d32(firstMusic)
+	g.p8(g.vars()+musicLevel, g.d8(first+10))
+	g.p16(nextModule, 0)
+	if !g.c.Hook(moduleTo) {
+		g.playTrack(uint32(g.d16(first + 8)))
+	}
+	g.p16(soundRank, 0)
+	g.p8(musicPaused, 0)
+	g.c.ECX = 3
+	g.driver(drvStart)
+}
+
+// stopDriver ends all sound (9FB1h).
+func (g *Game) stopDriver() {
+	g.paused(func() { g.askCD(cdStop) })
+	g.driver(drvSilent)
+	for i := range uint8(2) {
+		if i == 1 && g.d8(tableNumber) == oneModule {
+			break
+		}
+		g.c.SetBL(i)
+		g.driver(drvUnload)
+	}
+	g.driver(drvEnd)
+	g.c.SetBX(g.d16(driverSelector))
+	g.service(pmaxSystem, dropSelector)
 }
 
 // stopMusic silences it for a pause, and goOnMusic brings it back (9C6Ch,

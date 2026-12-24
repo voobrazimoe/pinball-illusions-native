@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"hash/maphash"
+	"image"
 	"math/rand/v2"
 	"os"
+	"sync/atomic"
 	"testing"
 
 	"pinballillusions/build/gen"
@@ -21,6 +23,11 @@ import (
 // scratch are the variables that nothing reads after a routine: the 68000's
 // registers but A4, A5 and A7, and what the translation keeps between its parts.
 var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x12860}, {0x25FC9, 0x2600D},
+	// loading
+	{0x0933E, 0x0933F}, {0x0911E, 0x0911F}, {0x098FE, 0x09944}, {0x0A320, 0x0A322}, {0x0A113, 0x0A117}, {0x0A2BB, 0x0A2C7}, {0x0A322, 0x0A323},
+	{0x0A72B, 0x0AA2B}, {0x0B5B2, 0x0B5B6}, {0x0B721, 0x0B725}, {0x0B735, 0x0B743},
+	{0x0BADE, 0x0BAE2}, {0x15279, 0x1527F}, {0x156BE, 0x156C3}, {0x16398, 0x16399}, {0x167E3, 0x167E4},
+	{0x2712E, 0x27136}, {0x28C15, 0x28C19},
 	// numbers and fonts
 	{0x10102, 0x1010A}, {0x26ECB, 0x26ED3}, {0x276EA, 0x27723}, {0x27321, 0x27338}, {0x27A7D, 0x27A7E},
 	{0x30581, 0x30585}, {0x30782, 0x30784},
@@ -349,89 +356,140 @@ func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
 	sameWith(t, nil, frames, play)
 }
 
-func sameWith(t *testing.T, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
-	forTables(t, func(t *testing.T, table int) {
-		type frame struct {
-			mem, video uint64
-			state      uint16
-		}
-		seed, replay := maphash.MakeSeed(), false
-		var planes [2][4][0x10000]byte // of the last frame, translated and ported
-		game := func(ported bool, each func(f frame, mem []byte) bool) error {
-			m := machine(t, table)
-			m.Record = options
-			if ported {
-				port.Install(m.C, dos.Base)
+// TestVisits goes from the menu to each table and back.
+func TestVisits(t *testing.T) {
+	var seen [5]atomic.Bool
+	sameRun(t, 0, nil, 7000, func(m *dos.Machine, r *rand.Rand) {
+		const (
+			escape, y, down, enter, space = 0x01, 0x15, 0x50, 0x1C, 0x39
+			each                          = 1400 // frames for a visit
+		)
+		seen[m.Table()].Store(true)
+		visit, at := m.Frame/each, m.Frame%each
+		press := func(key uint8, from, to int) {
+			if at == from || at == to {
+				m.Key(key, at == from)
 			}
-			r := rand.New(rand.NewPCG(3, uint64(table)))
-			mem := make([]byte, len(m.Heap()))
-			m.OnFrame = func(m *dos.Machine) bool {
+		}
+		switch m.Screen() {
+		case dos.Menu:
+			press(space, 300, 310)
+			for i := range visit % 4 {
+				press(down, 360+60*i, 370+60*i)
+			}
+			press(enter, 560, 570)
+			press(y, 1390, 1395) // after the fade, when the original has the menu get the keys
+		case dos.Table:
+			if at < 1200 {
 				play(m, r)
-				copy(mem, m.Heap())
-				for _, s := range scratch {
-					clear(mem[s[0]:s[1]])
-				}
-				var h maphash.Hash
-				h.SetSeed(seed)
-				for i := range m.VGA.Planes {
-					h.Write(m.VGA.Planes[i][:])
-				}
-				h.Write(m.VGA.DAC[:])
-				if ported {
-					planes[1] = m.VGA.Planes
-				} else if replay {
-					planes[0] = m.VGA.Planes
-				}
-				return each(frame{maphash.Bytes(seed, mem), h.Sum64(), m.State()}, mem) && m.Frame < frames
 			}
-			return m.Run()
-		}
-		want := make(chan frame, 64)
-		stop := make(chan struct{})
-		defer close(stop)
-		go game(false, func(f frame, _ []byte) bool {
-			select {
-			case want <- f:
-				return true
-			case <-stop:
-				return false
+			if at == 1250 && visit%2 == 0 { // a new high score, to be saved
+				mem := m.Heap()
+				mem[binary.LittleEndian.Uint32(mem[0x14:])+0xCFC]++
 			}
-		})
-		n := 0
-		states := map[uint16]int{}
-		defer func() { t.Log("frames in each state:", states) }()
-		err := game(true, func(f frame, mem []byte) bool {
-			if w := <-want; w != f {
-				t.Errorf("frame %d differs: memory %v, picture %v", n, w.mem != f.mem, w.video != f.video)
-				i, at := 0, []string{}
-				replay = true
-				game(false, func(_ frame, want []byte) bool {
-					if i++; i <= n {
-						return true
-					}
-					for a := range want {
-						if want[a] != mem[a] && len(at) < 20 {
-							at = append(at, fmt.Sprintf("%X: %02X, not %02X", a, mem[a], want[a]))
-						}
-					}
-					return false
-				})
-				for p := range planes[0] {
-					for a, want := range planes[0][p] {
-						if got := planes[1][p][a]; got != want && len(at) < 20 {
-							at = append(at, fmt.Sprintf("pixel %d,%d: %02X, not %02X", a%84*4+p, a/84-64, got, want))
-						}
-					}
-				}
-				t.Log("state", f.state, "not", w.state, at)
-				return false
-			}
-			n++
-			states[f.state]++
-			return true
-		})
-		if !errors.Is(err, dos.ErrStopped) {
-			t.Fatal(err)
+			press(escape, 1300, 1310)
+			press(y, 1310, 1390)
 		}
 	})
+	for i := range seen {
+		if !seen[i].Load() {
+			t.Errorf("table %d was not visited", i)
+		}
+	}
+}
+
+func sameWith(t *testing.T, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
+	forTables(t, func(t *testing.T, table int) { sameRun(t, table, options, frames, play) })
+}
+
+// sameRun does it for one table, or from the menu on.
+func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
+	type frame struct {
+		mem, video uint64
+		state      uint16
+	}
+	seed, replay := maphash.MakeSeed(), false
+	var planes [2][4][0x10000]byte // of the last frame, translated and ported
+	game := func(ported bool, each func(f frame, mem []byte) bool) error {
+		m := machine(t, table)
+		m.Record, m.SkipIntro = options, true
+		if ported {
+			port.Install(m.C, dos.Base)
+		}
+		r := rand.New(rand.NewPCG(3, uint64(table)))
+		mem := make([]byte, len(m.Heap()))
+		var screen *image.Paletted
+		m.OnFrame = func(m *dos.Machine) bool {
+			play(m, r)
+			copy(mem, m.Heap())
+			for _, s := range scratch {
+				clear(mem[s[0]:s[1]])
+			}
+			var h maphash.Hash
+			h.SetSeed(seed)
+			for i := range m.VGA.Planes {
+				h.Write(m.VGA.Planes[i][:])
+			}
+			h.Write(m.VGA.DAC[:])
+			if m.Frame%7 == 0 { // what the card makes of it
+				screen = m.VGA.Picture(screen)
+				h.Write(screen.Pix)
+				maphash.WriteComparable(&h, screen.Rect)
+			}
+			if ported {
+				planes[1] = m.VGA.Planes
+			} else if replay {
+				planes[0] = m.VGA.Planes
+			}
+			return each(frame{maphash.Bytes(seed, mem), h.Sum64(), m.State()}, mem) && m.Frame < frames
+		}
+		return m.Run()
+	}
+	want := make(chan frame, 64)
+	stop := make(chan struct{})
+	defer close(stop)
+	go game(false, func(f frame, _ []byte) bool {
+		select {
+		case want <- f:
+			return true
+		case <-stop:
+			return false
+		}
+	})
+	n := 0
+	states := map[uint16]int{}
+	defer func() { t.Log("frames in each state:", states) }()
+	err := game(true, func(f frame, mem []byte) bool {
+		if w := <-want; w != f {
+			t.Errorf("frame %d differs: memory %v, picture %v", n, w.mem != f.mem, w.video != f.video)
+			i, at := 0, []string{}
+			replay = true
+			game(false, func(_ frame, want []byte) bool {
+				if i++; i <= n {
+					return true
+				}
+				for a := range want {
+					if want[a] != mem[a] && len(at) < 20 {
+						at = append(at, fmt.Sprintf("%X: %02X, not %02X", a, mem[a], want[a]))
+					}
+				}
+				return false
+			})
+			for p := range planes[0] {
+				for a, want := range planes[0][p] {
+					if got := planes[1][p][a]; got != want && len(at) < 20 {
+						at = append(at, fmt.Sprintf("pixel %d,%d: %02X, not %02X", a%84*4+p, a/84-64, got, want))
+					}
+				}
+			}
+			t.Log("state", f.state, "not", w.state, at)
+			return false
+		}
+		n++
+		states[f.state]++
+		return true
+	})
+	if !errors.Is(err, dos.ErrStopped) {
+		t.Fatal(err)
+	}
 }

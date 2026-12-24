@@ -36,6 +36,7 @@ const (
 	frameWait = 0x298BC
 	drawn     = 0x298EE // after it: balls, flippers and lamps are drawn
 	retrace   = 0x6E26  // the intro's wait for it
+	fadeFrame = 0x3D372 // the same, while a table is faded
 	menuWait  = 0x25C6  // in the menu's wait for the frame callback
 
 	clock = 4200 // units of Machine.time in a second
@@ -226,7 +227,7 @@ func (m *Machine) hook(addr uint32) bool {
 		if m.table != 0 { // the menu needs what the intro loaded
 			panic(exit{ErrLeft})
 		}
-	case retrace:
+	case retrace, fadeFrame:
 		m.endFrame()
 	case menuWait:
 		for m.get32(menuFrames) == c.EAX {
