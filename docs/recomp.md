@@ -56,9 +56,12 @@ extra balls, the bonus, high scores and their names, pauses, and what a table
 shows without a game (`states`). The display has its texts and numbers (`text`)
 and its programs, animations and the choice of music (`display`). Drawing has
 the balls, flippers and scrolling (`draw`), and lamps and targets (`pictures`,
-`targets`, `lamps`). Still translated are the sound driver, the setup of a game
-and its balls, the bonus count and video game of each table, and everything
-before a table: loading, intro, menu and options.
+`targets`, `lamps`). `setup` starts a table anew for a game and for each ball.
+`tables` has what each table's module does itself: its setup and the bonus
+count, which is the same routine on all four with other data. `games` and
+`corridor` are the video games. Still translated are the calls of the sound
+driver, the copy of the display to the screen, and everything before a table:
+loading, intro, menu and options.
 
 The table's data says what counts when; the code only runs it. The pictures of
 the balls are code in the original, one instruction for each pixel;
@@ -82,6 +85,9 @@ The game runs these by default, and the translation alone with
   lead to, alone and with others, and compares the display in every frame.
 - `TestDraw` draws balls, flippers, lamps and targets in random places and
   states, on both layers, and runs the holes and the banks of drop targets.
+- `TestSetup` resets each table from random states.
+- `TestVideoGames` plays the video games of tables 1, 2 and 4 to the end, with
+  random keys.
 - `TestSame` plays 4000 frames on each table with and without the port and
   compares memory and picture after each.
 - `TestGames` does that for 12000 frames of whole games with several players,

@@ -197,7 +197,7 @@ func (g *Game) setup() {
 	g.p8(v+canJoin, 0xFF)
 	g.sound(launchEffect)
 	g.p8(v+gameOver, 0xFF)
-	g.original(g.d32(v + resetTable))
+	g.tableRoutine(g.d32(v + resetTable))
 	g.p16(v+timeShown, 0)
 	g.setState(stateServe)
 }
@@ -567,7 +567,7 @@ func (g *Game) bonus() {
 	g.p16(v+ballsToCome, 0)
 	g.p8(v+betweenBall, 0)
 	g.sound(launchEffect)
-	g.original(g.d32(v + resetBall))
+	g.tableRoutine(g.d32(v + resetBall))
 	g.p8(v+gameOver, 0xFF)
 }
 
@@ -604,13 +604,13 @@ func (g *Game) countBonus() {
 		g.clearDisplay()
 		g.p8(keyTyped, 0)
 		g.p32(regBall, gameHelp)
-		g.original(g.d32(v + bonusCount))
+		g.tableRoutine(g.d32(v + bonusCount))
 		g.clearDisplay()
 		g.addDecimal(g.record()+8, v+bonusSum)
 		g.playerScore(g.d16(v+playerBit), g.record()+8)
 	}
 	if g.d16(v+players) != 1 {
-		g.showBonus()
+		g.showBonus(75)
 	}
 }
 
@@ -621,10 +621,9 @@ func (g *Game) playerScore(player uint16, score uint32) {
 	g.writeDecimal(textStyle{320, 2, 1, alignRight}, score)
 }
 
-// showBonus waits 1.5 seconds, or less if a key is pressed after half of one
-// (2C037h).
-func (g *Game) showBonus() {
-	const time = 75 // at 50 frames in a second
+// showBonus waits, or less if a key is pressed after half a second (2C037h).
+// The time is for 50 frames in a second.
+func (g *Game) showBonus(time uint32) {
 	v := g.vars()
 	defer g.p32(regBall, g.d32(regBall)) // the lamps use it
 	g.p16(bonusFrames, uint16(time*uint32(g.d16(v+secondTicks))/50))

@@ -108,7 +108,7 @@ func TestDraw(t *testing.T) {
 			}
 			p32 := func(a, v uint32) { binary.LittleEndian.PutUint32(k.mem[a:], v) }
 			// which sound may play depends on the one before, and that is the port's
-			k.ignore = [2]uint32{0x9F86, 0x9F88}
+			k.ignore = [][2]uint32{{0x9F86, 0x9F88}}
 			for i := range 25 {
 				if len(k.failures) > 0 {
 					break

@@ -35,7 +35,7 @@ type checker struct {
 	mem      []byte // the program's
 	before   []byte
 	ported   []byte
-	ignore   [2]uint32 // more scratch
+	ignore   [][2]uint32 // more scratch
 	calls    map[string]int
 	failures []string
 }
@@ -67,7 +67,7 @@ func (k *checker) compare(r port.Routine) {
 	c.Resume(0xFFFFFFFF)
 	c.Ports = ports
 	k.calls[r.Name]++
-	for _, s := range append(scratch, k.ignore) {
+	for _, s := range append(k.ignore, scratch...) {
 		copy(k.ported[s[0]:s[1]], k.mem[s[0]:s[1]])
 	}
 	vars := uint32(k.mem[0x14]) | uint32(k.mem[0x15])<<8 | uint32(k.mem[0x16])<<16
@@ -273,6 +273,25 @@ func TestGames(t *testing.T) {
 				mem[v+0xD36] = 1
 			} else {
 				mem[binary.LittleEndian.Uint32(mem[v+0xD76:])+0x10] = 1
+			}
+		}
+		if f > 300 && f%400 == 90 { // factors and combos for the bonus
+			mem := m.Heap()
+			get := func(a uint32) uint32 { return binary.LittleEndian.Uint32(mem[a:]) }
+			v := get(0x14)
+			base := get(v+0x2946) - 0xB5
+			combos, factor := uint32(0), 2*r.IntN(6)
+			switch get(v+0x2926) - base {
+			case 0x37AD:
+				combos = 0x5750
+			case 0x370D:
+				combos, factor = 0x494C, r.IntN(6)
+			case 0x36D1:
+				combos = 0x55FC
+			}
+			mem[get(v+0xD76)+0x12] = byte(factor)
+			if combos != 0 {
+				mem[base+combos+2*uint32(mem[v+0xD72])] = byte(r.IntN(3) * r.IntN(20) / 2)
 			}
 		}
 		press := func(keys ...uint8) { m.Key(keys[r.IntN(len(keys))], true) }

@@ -143,12 +143,6 @@ func (g *Game) resetCounters(newGame bool) {
 	const (
 		stays      = 1 // flags
 		staysCount = 8
-		first      = 0x28 // the amount at the start,
-		amount     = 0x30 // what each count adds,
-		sum        = 0x38 // and all of it
-		counts     = 0x06 // of the players, and what is left of them
-		left       = 0x16
-		ticks      = 0x26
 	)
 	v := g.vars()
 	player := uint32(g.d16(v + playerBit))
@@ -157,17 +151,17 @@ func (g *Game) resetCounters(newGame bool) {
 		if newGame {
 			flags = 0
 		}
-		g.p32(c+sum, 0)
-		g.p32(c+sum+4, 0)
-		g.p16(c+ticks, 0)
+		g.p32(c+counterMore, 0)
+		g.p32(c+counterMore+4, 0)
+		g.p16(c+raisedTime, 0)
 		if flags&stays != 0 {
-			for n := g.s16(c + counts + 2*player); n > 0; n-- {
-				g.addDecimal(c+sum+8, c+amount+8)
+			for n := g.s16(c + counterAll + 2*player); n > 0; n-- {
+				g.addDecimal(c+counterStep, c+counterMore)
 			}
 			return
 		}
-		g.p32(c+amount, g.d32(c+first))
-		g.p32(c+amount+4, g.d32(c+first+4))
+		g.p32(c+counterSum, g.d32(c+counterFirst))
+		g.p32(c+counterSum+4, g.d32(c+counterFirst+4))
 		if flags&staysCount != 0 {
 			return
 		}
@@ -177,8 +171,8 @@ func (g *Game) resetCounters(newGame bool) {
 			from, to = 0, 7
 		}
 		for p := from; p <= to; p++ {
-			g.p16(c+counts+2*p, n)
-			g.p16(c+left+2*p, n)
+			g.p16(c+counterNow+2*p, n)
+			g.p16(c+counterAll+2*p, n)
 		}
 		for step := c + counterSteps; g.s16(step) >= 0; step += stepSize {
 			g.p8(step+stepDone, 0)

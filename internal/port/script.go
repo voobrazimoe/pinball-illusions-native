@@ -129,7 +129,7 @@ func (g *Game) videoGame() {
 	game := g.d32(v + gameNow)
 	g.p32(regA0, game)
 	g.p32(regBall, gameHelp)
-	g.original(g.d32(game + 4))
+	g.tableRoutine(g.d32(game + 4))
 	if g.c.ZF { // it goes on
 		return
 	}
@@ -265,7 +265,7 @@ func (g *Game) command(s uint32) bool {
 		g.p8(v+gameRuns, 0xFF)
 		g.p32(regA0, a)
 		g.p32(regBall, gameHelp)
-		g.original(g.d32(a))
+		g.tableRoutine(g.d32(a))
 	case cmdSetCount:
 		g.setCount(a, g.d16(at+6))
 	case cmdRestartCount:
