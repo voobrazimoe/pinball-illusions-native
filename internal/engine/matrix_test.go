@@ -23,7 +23,7 @@ func TestMatrix(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	state := t.TempDir()
-	e, err := LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, state, Start{Options: true}, 0)
+	e, err := LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Options: true}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestMatrix(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Close()
-		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, state, Start{Table: 1}, 0)
+		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Table: 1}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

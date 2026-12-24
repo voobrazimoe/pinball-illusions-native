@@ -297,12 +297,14 @@ func (e *Engine) render() {
 // pixels are square in every mode; the other screens are drawn for the shape
 // a 4:3 monitor gives them. hosts/macos/game.h has the same.
 func Shape(p image.Point) image.Point {
-	switch p.Y {
-	case 290: // the intro, 290 of 480 lines, here not doubled
+	switch {
+	case p == image.Pt(320, 400): // the logos in the intro, two lines for one
+		p.Y = 240
+	case p.Y == 290: // the intro, 290 of 480 lines, here not doubled
 		p.Y = 145
-	case 224: // the menu, 448 lines where 400 fill the monitor
+	case p.Y == 224: // the menu, 448 lines where 400 fill the monitor
 		p.Y = 269
-	case 200, 400:
+	case p.Y == 200, p.Y == 400:
 		p.Y = p.Y * 6 / 5
 	}
 	return p

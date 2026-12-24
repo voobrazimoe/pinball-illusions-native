@@ -25,7 +25,7 @@ func TestHostKeys(t *testing.T) {
 		hostabi.Spring: cursorDown, hostabi.Tilt: keySpace}
 	play := func(table int, events bool) (frames [][]byte) {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: table}, false, ns)
+		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: table}, false, ns)
 		if err != nil {
 			t.Fatal(err)
 		}

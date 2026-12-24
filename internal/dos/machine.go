@@ -14,6 +14,7 @@ import (
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
 
+	"pinballillusions/internal/port"
 	"pinballillusions/internal/vga"
 	"pinballillusions/internal/x86"
 )
@@ -81,6 +82,7 @@ const LaunchSpeed = 0x1770
 type Program struct {
 	Bind    func(*x86.CPU)           // registers the main program
 	Modules []func(*x86.CPU, uint32) // registers a table module at its address
+	Ported  bool                     // run the routines of internal/port instead of their translations
 }
 
 // How a run ends.
@@ -107,7 +109,7 @@ type Machine struct {
 	// OnDrawn is the same, but once the program has drawn, right after the
 	// retrace, what it worked out in the frame: what a monitor shows next.
 	// Input that comes here is in the next picture; with OnFrame it is in the
-	// one after that.
+	// one after that. The intro and the menu are shown when their wait begins.
 	OnDrawn func(*Machine) bool
 	undrawn bool
 	// Args is the command line: " /O" shows the options before the intro,
@@ -187,6 +189,9 @@ func Load(dir string, prog Program, table int) (*Machine, error) {
 	c.Int, c.In, c.Out, c.Hook = m.interrupt, m.in, m.out, m.hook
 	c.Funcs = map[uint32]func(){}
 	prog.Bind(c)
+	if prog.Ported {
+		port.Install(c, Base)
+	}
 	return m, nil
 }
 
@@ -260,11 +265,13 @@ func (m *Machine) hook(addr uint32) bool {
 	return false
 }
 
-// endFrame ends a frame of the intro or the menu.
+// endFrame ends a frame of the intro or the menu. Their picture is complete
+// when the wait begins; the menu's callback already changes part of the
+// screen for the next one.
 func (m *Machine) endFrame() {
-	m.nextFrame()
 	m.undrawn = true
 	m.showDrawn()
+	m.nextFrame()
 }
 
 // showDrawn calls OnDrawn if the frame's picture has not been shown.

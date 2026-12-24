@@ -32,7 +32,7 @@ func TestSettings(t *testing.T) {
 	load := func() {
 		t.Helper()
 		var err error
-		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, state, Start{Table: 1}, ns)
+		e, err = LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, state, Start{Table: 1}, ns)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestMousePlunger(t *testing.T) {
 	}
 	for _, button := range []bool{false, true} {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: 1}, false, ns)
+		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
 		if err != nil {
 			t.Fatal(err)
 		}

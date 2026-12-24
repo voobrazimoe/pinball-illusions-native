@@ -29,6 +29,9 @@ type CPU struct {
 
 	// Funcs holds the routines by their address from Code.
 	Funcs map[uint32]func()
+	// Ports holds what replaces a routine, by address. It does not see the
+	// return address.
+	Ports map[uint32]func()
 	Int   func(n byte)
 	In    func(port uint16) uint8
 	Out   func(port uint16, v uint8)
@@ -188,6 +191,19 @@ func (c *CPU) Resume(next uint32) bool {
 		f()
 	}
 	return false
+}
+
+// Ported runs what replaces the routine at addr, if there is something, and
+// returns from the routine.
+func (c *CPU) Ported(addr uint32) bool {
+	f := c.Ports[addr]
+	if f == nil {
+		return false
+	}
+	ret := c.Pop()
+	f()
+	c.Ret = ret
+	return true
 }
 
 // Call runs the routine at addr (a call or jump through a register or memory).

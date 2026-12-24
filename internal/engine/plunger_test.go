@@ -21,7 +21,7 @@ func TestHoldPlunger(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	state, ns := t.TempDir(), int64(0)
-	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules}
+	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}
 	var e *Engine
 	run := func(frames int) {
 		t.Helper()

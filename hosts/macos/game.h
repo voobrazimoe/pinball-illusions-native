@@ -9,7 +9,7 @@
 #define PF_GAME_WINDOW_HEIGHT 720
 /* As Shape in internal/engine. */
 #define PF_GAME_LOGICAL_HEIGHT(w,h) \
-    ((h)==290 ? 145 : (h)==224 ? 269 : (h)==200 || (h)==400 ? (h)*6/5 : (h))
+    ((w)==320&&(h)==400 ? 240 : (h)==290 ? 145 : (h)==224 ? 269 : (h)==200 || (h)==400 ? (h)*6/5 : (h))
 /* Tab: next table. */
 #define PF_GAME_TAB_KEY 15
 #endif

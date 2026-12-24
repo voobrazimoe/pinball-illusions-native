@@ -42,6 +42,30 @@ The comparison runs without sound; [sound](sound.md) has its own.
 `-music mod` or `-music cd` runs `pirecomp` with sound, prints what plays and
 saves it with `-wav FILE`.
 
+## Routines written by hand
+
+`internal/port` replaces the translation routine by routine with Go that says
+what the game does. So far it has the physics: what a ball touches (`touch`),
+how it bounces (`bounce`, with the flippers' push, bumpers and slingshots), its
+movement and balls that hit each other (`step`, `hit`), nudges, tilt and the
+flippers (`controls`). A routine works on the program's memory like the
+original, so the rest of the translation runs beside it. `PORTS` in
+`tools/x86go.py` lists the addresses; a new routine goes there and into
+`Routines` in `port.go`.
+
+The game runs these by default, and the translation alone with
+`PI_PORT=translated`; `pirecomp` always runs the translation. The tests need
+`PI_GAME_DIR`, the unpacked game:
+
+- `TestPlay` runs every call both ways during a game and compares the memory.
+- `TestRandom` does it for up to three balls anywhere, close together, with
+  random speeds, layers and keys.
+- `TestSame` plays 4000 frames on each table with and without the port and
+  compares memory and picture after each.
+
+They leave out the 68000's registers and the scratch memory of the contact
+test, which nothing reads afterwards.
+
 ## Playing it
 
 The program draws the balls and flippers right after it has waited for the

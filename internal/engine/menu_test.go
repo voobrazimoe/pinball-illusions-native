@@ -21,7 +21,7 @@ func TestMenu(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	state, ns := t.TempDir(), int64(0)
-	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules}
+	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}
 	e, err := LoadCore(prog, dir, state, Start{}, ns)
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +64,15 @@ func TestMenu(t *testing.T) {
 	until(modeSelector)
 	press(keySpace) // the credits
 	run(300)
+	for range 200 { // the picture between its white edges must not jump
+		run(1)
+		f := e.Frame()
+		for _, x := range []int{0, f.Rect.Dx() - 1} {
+			if c := f.RGBAAt(x, f.Rect.Dy()/2); c.R < 200 || c.G < 200 || c.B < 200 {
+				t.Fatalf("the menu's edge is %v", c)
+			}
+		}
+	}
 	press(cursorDown, keyEnter)
 	until(modeAttract)
 	if s := e.State(); s.Table != 1 {

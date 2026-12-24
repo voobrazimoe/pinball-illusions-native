@@ -46,7 +46,8 @@ func run() error {
 	}
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
-	core, err := engine.LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, *game, dir,
+	prog := dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: os.Getenv("PI_PORT") != "translated"}
+	core, err := engine.LoadCore(prog, *game, dir,
 		engine.Start{Table: *table}, clock())
 	if err != nil {
 		return err

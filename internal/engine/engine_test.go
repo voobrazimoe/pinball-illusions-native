@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"image"
 	"os"
 	"slices"
 	"testing"
@@ -21,7 +22,7 @@ func TestPlay(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	ns := int64(0)
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: 1}, false, ns)
+	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: 1}, false, ns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,5 +72,15 @@ func TestPlay(t *testing.T) {
 	}
 	if want := 4 * 640 * SampleRate / 70.086 * 4; float64(bytes) < want*0.99 || float64(bytes) > want*1.01 {
 		t.Fatalf("%d bytes of sound, want about %.0f", bytes, want)
+	}
+}
+
+// TestShape: the intro's logos fill a 4:3 screen.
+func TestShape(t *testing.T) {
+	for from, to := range map[image.Point]image.Point{
+		{320, 400}: {320, 240}, {640, 400}: {640, 480}, {320, 200}: {320, 240}, {336, 350}: {336, 350}} {
+		if got := Shape(from); got != to {
+			t.Errorf("%v is shown as %v, not %v", from, got, to)
+		}
 	}
 }

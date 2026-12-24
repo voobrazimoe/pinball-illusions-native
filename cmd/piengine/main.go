@@ -16,7 +16,7 @@ import (
 
 func init() {
 	hostabi.Register(func(data, state string, ns int64) (hostabi.Core, error) {
-		return engine.LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, data, state, engine.Start{}, ns)
+		return engine.LoadCore(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, data, state, engine.Start{}, ns)
 	})
 }
 

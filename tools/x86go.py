@@ -39,6 +39,9 @@ HOOKS = {0x298BC: None,   # the wait for the next frame
          0x335: 0x33F,    # the call of the intro and menu; after the choice
          0x34F: None}     # a table was left
 
+# Routines that internal/port has in Go. A translated one asks for it first.
+PORTS = {0x1023E, 0x104A5, 0x10540, 0x12C20, 0x133BF, 0x144AD, 0x29A5A}
+
 R32 = {'eax', 'ebx', 'ecx', 'edx', 'esi', 'edi', 'ebp', 'esp'}
 SEG = {'cs', 'ds', 'es', 'fs', 'gs', 'ss'}
 COND = {'je': 'c.ZF', 'jne': '!c.ZF', 'jb': 'c.CF', 'jae': '!c.CF',
@@ -367,6 +370,8 @@ class Unit:
             targets.add(due)
             code.append((None, 'goto l%X' % due))
         out = ['func (p *%s) f%X() {\nc := p.C' % (self.type, entry)]
+        if not self.module and entry in PORTS:
+            out.append('if c.Ported(0x%X) {\nreturn\n}' % entry)
         for a, text in code:
             if a in targets:
                 out.append('l%X:' % a)

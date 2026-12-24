@@ -22,7 +22,7 @@ func TestLatency(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	next := func(table int, flip bool) []byte {
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: table}, false, 0)
+		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules, Ported: true}, dir, Start{Table: table}, false, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
