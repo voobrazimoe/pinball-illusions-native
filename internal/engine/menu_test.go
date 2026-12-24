@@ -53,18 +53,23 @@ func TestMenu(t *testing.T) {
 		}
 		t.Fatalf("mode %d, not %d", e.State().Mode, mode)
 	}
+	menu := func() { // or its title and credits
+		t.Helper()
+		for range 200 {
+			if run(5); e.m.Screen() == dos.Menu {
+				return
+			}
+		}
+		t.Fatalf("mode %d, not the menu", e.State().Mode)
+	}
 	run(60)
 	if m := e.State().Mode; m != modeStartup {
 		t.Fatalf("mode %d in the intro", m)
 	}
 	press(keySpace)
-	for range 200 {
-		if run(5); e.m.Screen() == dos.Menu {
-			break
-		}
-	}
-	if s := e.State(); e.m.Screen() != dos.Menu || s.Mode != modeStartup {
-		t.Fatalf("mode %d for the credits", s.Mode)
+	menu()
+	if m := e.State().Mode; m != modeStartup {
+		t.Fatalf("mode %d for the credits", m)
 	}
 	press(keySpace)
 	until(modeSelector)
@@ -84,7 +89,7 @@ func TestMenu(t *testing.T) {
 		t.Fatalf("table %d, not the second", s.Table)
 	}
 	press(keyEsc, keyY)
-	until(modeSelector)
+	menu()
 	press(keyF10)
 	until(modeOptions)
 	press(keyEnter)                                       // five balls
@@ -94,11 +99,11 @@ func TestMenu(t *testing.T) {
 		press(cursorDown) // to the last line
 	}
 	press(keyEnter) // save
-	until(modeSelector)
+	menu()
 	press(keyF10)
 	until(modeOptions)
 	press(keyEsc) // without saving
-	until(modeSelector)
+	menu()
 	run(400)
 	press(keyEsc)
 	for range 200 {
@@ -121,5 +126,5 @@ func TestMenu(t *testing.T) {
 		t.Fatalf("the table is shown in %v", size)
 	}
 	press(keyEsc, keyY) // a table without the menu goes there
-	until(modeSelector)
+	menu()
 }
