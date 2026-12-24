@@ -34,7 +34,7 @@ func (e *Engine) hold(k uint8, down bool) {
 }
 
 // Key presses a DOS make code for a few frames. On a table, Tab goes to the
-// next one. F9 changes between the CD's music and the modules. F10 opens the
+// next one. F10 opens the
 // options, but not during a game, which it would end; there, P changes how the
 // plunger works.
 func (e *Engine) Key(code uint8) {
@@ -45,12 +45,13 @@ func (e *Engine) Key(code uint8) {
 	if e.ended || code > lastCode {
 		return
 	}
+	if e.hostKey(code) {
+		return
+	}
 	table := e.m.Table()
 	switch {
 	case code == keyTab && table != 0:
 		e.failed = e.launch(Start{Table: table%TableCount + 1}, e.now)
-	case code == keyF9:
-		e.toggleCD()
 	case code == keyP && e.m.Screen() == dos.Options:
 		e.togglePlunger()
 	case code == keyF10:
@@ -110,10 +111,5 @@ func (e *Engine) Gamepad(kind, a, b int) error {
 	return nil
 }
 
-// The mouse, the full-table view and the CRT are not there yet.
-func (e *Engine) Release()             {}
-func (e *Engine) PlungerDelta(int32)   {}
-func (e *Engine) PlungerTarget(int32)  {}
-func (e *Engine) PlungerFire()         {}
-func (e *Engine) SetCRTSupport(bool)   {}
-func (e *Engine) SetPresentation(bool) {}
+func (e *Engine) Release()            {}
+func (e *Engine) PlungerTarget(int32) {}

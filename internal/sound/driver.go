@@ -85,6 +85,10 @@ type Driver struct {
 	halted   bool // by a speed of 0
 	volume   int  // of the music, 0 to 256
 
+	// Silent, if set, tells whether the music is not heard, a jingle or
+	// not. It goes on all the same.
+	Silent func(jingle bool) bool
+
 	jingle bool
 	ending bool // the jingle returns at the next row
 	ended  bool // the game has not been told yet
@@ -544,10 +548,12 @@ func (d *Driver) Render(n int) []byte {
 	if !d.started || d.paused {
 		return out
 	}
+	volume := d.heard()
 	for i := range n {
 		if d.left == 0 {
 			d.left = tick
 			d.nextTick()
+			volume = d.heard()
 		}
 		d.left--
 		var left, right int
@@ -560,15 +566,23 @@ func (d *Driver) Render(n int) []byte {
 				left += s
 				right += s
 			case k == 0 || k == 3:
-				left += s * d.volume >> 8
+				left += s * volume >> 8
 			default:
-				right += s * d.volume >> 8
+				right += s * volume >> 8
 			}
 		}
 		binary.LittleEndian.PutUint16(out[4*i:], uint16(clip(left)))
 		binary.LittleEndian.PutUint16(out[4*i+2:], uint16(clip(right)))
 	}
 	return out
+}
+
+// heard is the music's volume as it is mixed.
+func (d *Driver) heard() int {
+	if d.Silent != nil && d.Silent(d.jingle) {
+		return 0
+	}
+	return d.volume
 }
 
 func clip(v int) int16 { return int16(max(-32768, min(v, 32767))) }

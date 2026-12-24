@@ -43,7 +43,8 @@ module too.
   ships them. A piece without its track plays from the module.
 - **MOD** plays everything from the modules.
 
-F9 changes between them while playing, and the choice is kept.
+F9 changes between them while playing, and the choice is kept (`tracks` in
+`settings.ini`). M (`music`) mutes the background music, or the jingles too.
 
 The intro and the first menu play a module of their own. After a table, the menu
 plays CD track 51 and holds its module at the start, then the module. With MOD

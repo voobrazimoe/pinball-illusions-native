@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 
 	"pinballillusions/internal/sound"
 )
@@ -37,7 +38,11 @@ type Audio struct {
 	Driver *sound.Driver
 	cd     *cdaudio.Player
 	useCD  bool
-	volume int // of the CD, 0 to 255
+	volume int  // of the CD, 0 to 255
+	event  bool // the CD track is for an event, like a jingle
+
+	// Mode is what of the music is heard.
+	Mode music.Mode
 
 	// the last music that was not a jingle
 	music struct {
@@ -57,7 +62,9 @@ func (m *Machine) NewAudio(useCD bool) (*Audio, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CD music: %w", err)
 	}
-	m.audio = &Audio{Driver: sound.New(), cd: cdaudio.NewPlayer(disc, sound.Rate), useCD: useCD, volume: 255}
+	a := &Audio{Driver: sound.New(), cd: cdaudio.NewPlayer(disc, sound.Rate), useCD: useCD, volume: 255}
+	a.Driver.Silent = a.silent
+	m.audio = a
 	return m.audio, nil
 }
 
@@ -97,11 +104,22 @@ func (a *Audio) Render(n int) []byte {
 		return out
 	}
 	cd := a.cd.Render(n)
+	if a.silent(a.event) {
+		return out
+	}
 	for i := 0; i < len(out); i += 2 {
 		s := int(int16(binary.LittleEndian.Uint16(out[i:]))) + int(int16(binary.LittleEndian.Uint16(cd[i:])))*a.volume/255
 		binary.LittleEndian.PutUint16(out[i:], uint16(int16(max(-32768, min(s, 32767)))))
 	}
 	return out
+}
+
+// silent tells whether Mode leaves out the background music, or the jingles.
+func (a *Audio) silent(jingle bool) bool {
+	if jingle {
+		return !a.Mode.JinglesOn()
+	}
+	return !a.Mode.Background()
 }
 
 func (a *Audio) has(track uint16) bool {
@@ -115,6 +133,7 @@ func (a *Audio) first(m *Machine) bool {
 	r := m.get32(firstMusic)
 	a.music.order, a.music.slot, a.music.track = m.get16(r+4), m.get16(r+6), m.get16(r+8)
 	a.music.options, a.music.repeat = m.C.Mem[Base+r+10], true
+	a.event = false
 	if a.UseCD() && a.has(a.music.track) {
 		return false
 	}
@@ -130,6 +149,7 @@ func (a *Audio) first(m *Machine) bool {
 func (a *Audio) menuFrame(m *Machine) {
 	on := &m.C.Mem[Base+menuCD]
 	a.inMenu = a.inMenu || *on == 1
+	a.event = false
 	switch {
 	case !a.inMenu:
 	case *on == 1 && !(a.UseCD() && a.cd.Playing()):
@@ -168,8 +188,11 @@ func (a *Audio) frame(m *Machine) {
 		*options = a.music.options
 		a.change, a.again = false, a.music.repeat
 	}
-	if track != 0 && !(a.UseCD() && a.has(track)) {
-		m.put16(musicTrack, 0)
+	if track != 0 {
+		a.event = kind > 0
+		if !a.UseCD() || !a.has(track) {
+			m.put16(musicTrack, 0)
+		}
 	}
 	// The game times a track by its frames, but counts at most 61 of them
 	// a second, so in the 70 Hz modes it would cut the track short. Go by

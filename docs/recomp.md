@@ -61,8 +61,22 @@ plunger always launches with the same force. P on the options screen changes
 that to a force that grows while Down is held, for up to 0.7 seconds, and a
 launch on release (`plunger=hold` in `settings.ini`); Enter still launches at
 full force. That is a deliberate addition. A ball lost soon after the
-launch comes back once by itself. F9 changes between
-[CD music and modules](sound.md). F10 opens the options, except during a game.
+launch comes back once by itself.
+
+These keys are the port's, not the original's:
+
+| Key | Does |
+| --- | --- |
+| S | the next CRT profile, where the host can draw them |
+| M | music and jingles, jingles only, or effects only; the original has on and off |
+| F9 | [CD tracks or modules](sound.md) |
+| V | the whole table at once, or scrolling |
+| F10 | the options, except during a game |
+
+The mouse pulls the plunger back and lets it go forward or with its button.
+The whole table needs no drawing of its own: in every video mode the original
+keeps it in the video memory, with the display above it.
+
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.
 
@@ -72,9 +86,7 @@ On macOS, with a GOG installer:
     python3 tools/pmax.py game/ILLUSION.EXE game
     tools/build_macos.sh game
 
-The app looks for the folder `game` beside itself, then asks. The choice of
-music is kept in `settings.ini`.
-
+The app looks for the folder `game` beside itself, then asks. 
     PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
 
 starts a game on every table through the host's interface. With

@@ -67,6 +67,7 @@ const RecordSize = 0x200
 const (
 	StateSetup   = 0
 	StateAttract = 1
+	StateName    = 3 // a high score's name is typed
 	StatePlay    = 4
 	StateServe   = 6 // the ball waits at the plunger
 	StateLost    = 7

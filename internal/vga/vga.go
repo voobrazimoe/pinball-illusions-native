@@ -211,6 +211,43 @@ func (v *VGA) Height() uint8 {
 // Mode is the BIOS mode that was set last.
 func (v *VGA) Mode() uint8 { return v.mode }
 
+// The tables' part of the video memory is the same in every mode.
+const (
+	TableWidth   = 336
+	TableLines   = 600
+	DisplayLines = 32
+
+	tablePitch, tableAt = TableWidth / 4, 64 // in lines, below the display
+)
+
+// FullTable draws the whole table, with the display below it, into img like
+// Picture.
+func (v *VGA) FullTable(img *image.Paletted) *image.Paletted {
+	size := image.Rect(0, 0, TableWidth, TableLines+DisplayLines)
+	if img == nil || img.Rect != size {
+		img = image.NewPaletted(size, make(color.Palette, 256))
+	}
+	v.palette(img.Palette)
+	for y := range size.Dy() {
+		row := (y + tableAt) * tablePitch
+		if y >= TableLines {
+			row = (y - TableLines) * tablePitch
+		}
+		line := img.Pix[y*img.Stride:][:TableWidth]
+		for x := range line {
+			line[x] = v.Planes[x&3][row+x>>2]
+		}
+	}
+	return img
+}
+
+func (v *VGA) palette(p color.Palette) {
+	for i := range p {
+		d := v.DAC[i*3 : i*3+3]
+		p[i] = color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
+	}
+}
+
 // Picture draws the screen into img, which it allocates or
 // resizes as needed, and returns it.
 func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
@@ -235,10 +272,7 @@ func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
 	if img == nil || img.Rect.Dx() != width || img.Rect.Dy() != height {
 		img = image.NewPaletted(image.Rect(0, 0, width, height), make(color.Palette, 256))
 	}
-	for i := range 256 {
-		d := v.DAC[i*3 : i*3+3]
-		img.Palette[i] = color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
-	}
+	v.palette(img.Palette)
 	pan := int(v.attr[0x13] >> 1 & 3)
 	if planar {
 		pan = int(v.attr[0x13] & 7)

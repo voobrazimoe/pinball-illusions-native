@@ -2,9 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"os"
-
-	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
 	"pinballillusions/internal/dos"
 )
@@ -49,13 +46,59 @@ func (e *Engine) spring(down bool) {
 		return
 	}
 	e.pulled = false
-	if e.pull == 0 || !e.m.Waiting() {
+	e.letGo(e.pull, fullPull)
+}
+
+// letGo launches the ball at the plunger, if there is one, after it was
+// pulled this far.
+func (e *Engine) letGo(pull, full int) {
+	if !e.m.Waiting() {
 		return
 	}
-	if e.pull < fullPull {
-		e.m.Force = uint16(minForce + (maxForce-minForce)*e.pull/fullPull)
+	if e.holdPlunger && pull < full {
+		e.m.Force = uint16(minForce + (maxForce-minForce)*pull/full)
 	}
 	e.Key(keyEnter)
+}
+
+// fullMouse is how far back the mouse pulls the plunger, and minMouse what is
+// not taken for a pull.
+const fullMouse, minMouse = 64, 4
+
+// PlungerDelta pulls the plunger with the mouse; forward lets it go.
+func (e *Engine) PlungerDelta(d int32) {
+	if !e.mousePlunger() {
+		e.mouse = mousePull{}
+		return
+	}
+	e.mouse.at = max(0, min(e.mouse.at+int(d), fullMouse))
+	e.mouse.back = max(e.mouse.back, e.mouse.at)
+	if e.mouse.at == 0 {
+		if e.mouse.back >= minMouse {
+			e.letGo(e.mouse.back, fullMouse)
+		}
+		e.mouse.back = 0
+	}
+}
+
+// PlungerFire is the mouse button: it lets go, or launches like the key when
+// the mouse has not pulled.
+func (e *Engine) PlungerFire() {
+	if !e.mousePlunger() {
+		return
+	}
+	pull := e.mouse.at
+	if pull < minMouse {
+		pull = fullMouse
+	}
+	e.letGo(pull, fullMouse)
+	e.mouse = mousePull{}
+}
+
+type mousePull struct{ at, back int }
+
+func (e *Engine) mousePlunger() bool {
+	return !e.ended && e.m.Screen() == dos.Table && e.m.State() == dos.StateServe && e.m.Waiting()
 }
 
 // pullPlunger counts the frames that a ball waits at the pulled plunger.
@@ -73,16 +116,11 @@ func (e *Engine) pullPlunger() {
 
 func (e *Engine) togglePlunger() {
 	e.holdPlunger = !e.holdPlunger
-	if e.state == "" {
-		return
-	}
 	value := "fixed"
 	if e.holdPlunger {
 		value = "hold"
 	}
-	if err := settings.SetText(e.state, [2]string{plungerKey, value}); err != nil {
-		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
-	}
+	e.set(plungerKey, value)
 }
 
 // plungerOption writes the plunger's line on the options screen.

@@ -1,0 +1,119 @@
+package engine
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
+
+	"pinballillusions/internal/dos"
+)
+
+// The port's own settings in settings.ini. The original's options are in the
+// record.
+const (
+	musicKey  = "music"  // on, jingles or off
+	tracksKey = "tracks" // cd or mod
+	crtKey    = "crt"    // one of crtNames
+	viewKey   = "view"   // scroll or table
+)
+
+// crtNames are the hosts' CRT profiles by number, as in the other two ports.
+var crtNames = []string{"off", "lottes", "hyllian", "pi"}
+
+// readSettings takes the settings from the state folder.
+func (e *Engine) readSettings() error {
+	keys, err := settings.ReadText(e.state)
+	if err != nil {
+		return err
+	}
+	e.music, _ = music.Parse(keys[musicKey])
+	// before there was tracks, music had its values
+	e.useCD = keys[tracksKey] != "mod" && keys[musicKey] != "mod"
+	e.holdPlunger = keys[plungerKey] == "hold"
+	e.fullTable = keys[viewKey] == "table"
+	for i, name := range crtNames {
+		if keys[crtKey] == name {
+			e.crt = uint32(i)
+		}
+	}
+	return nil
+}
+
+func (e *Engine) set(key, value string) {
+	if e.state == "" {
+		return
+	}
+	if err := settings.SetText(e.state, [2]string{key, value}); err != nil {
+		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
+		e.notice.Show("COULD NOT SAVE", e.now)
+	}
+}
+
+// The port's keys, as in the other two ports where they have them.
+const (
+	keyS = 0x1F
+	keyM = 0x32
+	keyV = 0x2F
+)
+
+// hostKey does what a key of the port does and tells whether code is one. In
+// the options, and where a name is typed, letters are the game's.
+func (e *Engine) hostKey(code uint8) bool {
+	screen := e.m.Screen()
+	if screen == dos.Options || screen == dos.Table && e.m.State() == dos.StateName {
+		return false
+	}
+	switch {
+	case code == keyM:
+		e.music = e.music.Next()
+		e.audio.Mode = e.music
+		e.notice.Show(e.music.Notice(), e.now)
+		e.set(musicKey, e.music.String())
+		e.set(tracksKey, tracksName(e.useCD))
+	case code == keyF9:
+		e.useCD = !e.useCD
+		e.audio.SetCD(e.useCD)
+		switch {
+		case !e.useCD:
+			e.notice.Show("MOD MUSIC", e.now)
+		case e.audio.HasCD():
+			e.notice.Show("CD MUSIC", e.now)
+		default:
+			e.notice.Show("NO CD TRACKS", e.now)
+		}
+		e.set(musicKey, e.music.String())
+		e.set(tracksKey, tracksName(e.useCD))
+	case code == keyS && e.crtSupported:
+		e.crt = (e.crt + 1) % uint32(len(crtNames))
+		e.notice.Show("CRT "+crtNames[e.crt], e.now)
+		e.set(crtKey, crtNames[e.crt])
+	case code == keyV && screen == dos.Table:
+		e.fullTable = !e.fullTable
+		name, text := "scroll", "SCROLLING"
+		if e.fullTable {
+			name, text = "table", "FULL TABLE"
+		}
+		e.notice.Show(text, e.now)
+		e.set(viewKey, name)
+		e.render()
+	default:
+		return false
+	}
+	return true
+}
+
+func tracksName(cd bool) string {
+	if cd {
+		return "cd"
+	}
+	return "mod"
+}
+
+// SetCRTSupport tells whether the host can draw the CRT profiles.
+func (e *Engine) SetCRTSupport(ok bool) { e.crtSupported = ok }
+
+// SetPresentation is for hosts with a tall screen: they always show the whole
+// table.
+func (e *Engine) SetPresentation(full bool) { e.tallHost = full }

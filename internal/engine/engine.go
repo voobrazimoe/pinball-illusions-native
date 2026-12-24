@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/overlay"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
 	"pinballillusions/internal/dos"
@@ -71,6 +73,15 @@ type Engine struct {
 	holdPlunger bool // the launch depends on how long the plunger is held
 	pulled      bool
 	pull        int // frames, while a ball waits
+	mouse       mousePull
+
+	music        music.Mode
+	crt          uint32
+	crtSupported bool
+	fullTable    bool
+	tallHost     bool
+	notice       overlay.Notice
+	noticeFrame  *image.RGBA
 
 	state  string // folder of settings.ini and the record, or empty
 	record []byte
@@ -104,10 +115,6 @@ func Load(prog dos.Program, data string, from Start, useCD bool, ns int64) (*Eng
 // LoadCore starts the game for a host: settings, options and high scores are
 // kept in the folder state.
 func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engine, error) {
-	keys, err := settings.ReadText(state)
-	if err != nil {
-		return nil, err
-	}
 	record, err := os.ReadFile(filepath.Join(state, recordFile))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -115,8 +122,10 @@ func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engi
 	if len(record) != 0 && len(record) != dos.RecordSize {
 		return nil, fmt.Errorf("%s has %d bytes, not %d", filepath.Join(state, recordFile), len(record), dos.RecordSize)
 	}
-	e := &Engine{prog: prog, data: data, state: state, record: record,
-		useCD: keys[musicKey] != "mod", holdPlunger: keys[plungerKey] == "hold", pulses: map[uint8]int{}}
+	e := &Engine{prog: prog, data: data, state: state, record: record, pulses: map[uint8]int{}}
+	if err := e.readSettings(); err != nil {
+		return nil, err
+	}
 	return e, e.launch(from, ns)
 }
 
@@ -128,24 +137,6 @@ func (e *Engine) save(record []byte) {
 	}
 	if err := settings.SaveFile(e.state, recordFile, record); err != nil {
 		fmt.Fprintln(os.Stderr, "Could not save the options and high scores:", err)
-	}
-}
-
-// musicKey is music=cd or music=mod in settings.ini.
-const musicKey = "music"
-
-func (e *Engine) toggleCD() {
-	e.useCD = !e.useCD
-	e.audio.SetCD(e.useCD)
-	if e.state == "" {
-		return
-	}
-	value := "mod"
-	if e.useCD {
-		value = "cd"
-	}
-	if err := settings.SetText(e.state, [2]string{musicKey, value}); err != nil {
-		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
 	}
 }
 
@@ -167,7 +158,8 @@ func (e *Engine) launch(from Start, ns int64) error {
 	}
 	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
-	e.pulled = false
+	e.pulled, e.mouse = false, mousePull{}
+	audio.Mode = e.music
 	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
 	m.OnFrame = func(*dos.Machine) bool {
@@ -280,7 +272,11 @@ func (e *Engine) render() {
 	if e.m.Screen() == dos.Options {
 		e.plungerOption()
 	}
-	e.picture = e.m.VGA.Picture(e.picture)
+	if (e.fullTable || e.tallHost) && e.m.Screen() == dos.Table && e.m.State() != dos.StateSetup {
+		e.picture = e.m.VGA.FullTable(e.picture)
+	} else {
+		e.picture = e.m.VGA.Picture(e.picture)
+	}
 	if e.img == nil || e.img.Rect != e.picture.Rect {
 		e.img = image.NewRGBA(e.picture.Rect)
 	}
@@ -310,10 +306,13 @@ func Shape(p image.Point) image.Point {
 }
 
 // Frame is the last frame; the next Advance reuses it.
-func (e *Engine) Frame() *image.RGBA { return e.img }
+func (e *Engine) Frame() *image.RGBA { return e.notice.Over(&e.noticeFrame, e.img, e.now) }
 
 func (e *Engine) State() hostabi.State {
-	s := hostabi.State{Tick: e.ticks, Suspended: e.suspended, Mode: modeStartup}
+	s := hostabi.State{Tick: e.ticks, Suspended: e.suspended, Mode: modeStartup, MouseActive: e.mousePlunger()}
+	if e.crtSupported {
+		s.CRT = e.crt
+	}
 	if e.ended {
 		s.Mode, s.Done = modeQuit, true
 		return s
