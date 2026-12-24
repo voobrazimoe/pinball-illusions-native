@@ -1,6 +1,5 @@
 // Package engine is the frame-by-frame contract the native hosts drive:
-// actions and keys in, RGBA frames out, at the game's own rate. It runs one
-// of the four tables on the program it is given.
+// actions and keys in, RGBA frames out, at the game's own rate.
 package engine
 
 import (
@@ -8,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
@@ -18,19 +18,21 @@ import (
 
 const (
 	TableCount = 4
-	// TickHz is the refresh of the 350-line mode; the original's sound
-	// driver runs the game once per refresh.
-	TickHz     = 70.086
 	SampleRate = sound.Rate
 
+	// recordFile holds the options and high scores, as the game keeps them.
+	recordFile = "illusion.cfg"
+
 	// host modes (hostabi, PF_MODE_*)
-	modeStartup = 0
-	modeAttract = 4
-	modePlaying = 5
-	modeQuit    = 11
+	modeStartup  = 0
+	modeSelector = 1
+	modeOptions  = 3
+	modeAttract  = 4
+	modePlaying  = 5
+	modeQuit     = 11
 )
 
-// DOS make codes. The game reads Shift, Ctrl and Alt for the flippers,
+// DOS make codes. The tables read Shift, Ctrl and Alt for the flippers,
 // Enter for the plunger and Space for a nudge.
 const (
 	keyTab   = 0x0F
@@ -40,30 +42,41 @@ const (
 	keySpace = 0x39
 	keyF1    = 0x3B
 	keyF9    = 0x43
+	keyF10   = 0x44
 	keyEsc   = 0x01
+
+	cursorUp, cursorLeft, cursorRight, cursorDown = 0x48, 0x4B, 0x4D, 0x50
 )
 
 // pulse is how many frames a key from Key stays down.
 const pulse = 8
 
-// Engine is one running table. It is a hostabi.Core.
+// Start is where the program starts.
+type Start struct {
+	Table   int  // 1 to 4: this table; 0: the intro, then the menu
+	NoIntro bool // the menu
+	Options bool // the options screen, then the menu
+}
+
+// Engine is the running program. It is a hostabi.Core.
 type Engine struct {
-	prog  dos.Program
-	data  string
-	table int // 1 to 4
+	prog dos.Program
+	data string
 
 	m      *dos.Machine
 	audio  *dos.Audio
 	useCD  bool
-	state  string    // folder of settings.ini, or empty
-	run    chan bool // true: run one frame; false: stop
-	done   chan bool // closed when the program has ended
+	state  string // folder of settings.ini and the record, or empty
+	record []byte
+	from   Start
+	run    chan bool  // true: run one frame; false: stop
+	done   chan error // the end of a frame, nil, or of the program
 	ended  bool
 	failed error
 
-	start     int64
+	due       float64 // host clock in ns at which the next frame is due
 	ticks     uint64
-	samples   uint64
+	samples   float64 // of sound, not yet rendered
 	now       int64
 	suspended bool
 	pulses    map[uint8]int
@@ -75,26 +88,41 @@ type Engine struct {
 
 var _ hostabi.Core = (*Engine)(nil)
 
-// Load starts table (1 to 4) of the unpacked game in data on host clock ns.
-// With useCD, CD tracks play where the CD version has them and there are any.
-func Load(prog dos.Program, data string, table int, useCD bool, ns int64) (*Engine, error) {
+// Load starts the unpacked game in data on host clock ns. With useCD, CD
+// tracks play where the CD version has them and there are any.
+func Load(prog dos.Program, data string, from Start, useCD bool, ns int64) (*Engine, error) {
 	e := &Engine{prog: prog, data: data, useCD: useCD, pulses: map[uint8]int{}}
-	return e, e.setTable(table, ns)
+	return e, e.launch(from, ns)
 }
 
-// LoadCore starts the first table for a host: settings are kept in the folder
-// state.
-func LoadCore(prog dos.Program, data, state string, ns int64) (*Engine, error) {
+// LoadCore starts the game for a host: settings, options and high scores are
+// kept in the folder state.
+func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engine, error) {
 	keys, err := settings.ReadText(state)
 	if err != nil {
 		return nil, err
 	}
-	e, err := Load(prog, data, 1, keys[musicKey] != "mod", ns)
-	if err != nil {
+	record, err := os.ReadFile(filepath.Join(state, recordFile))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	e.state = state
-	return e, nil
+	if len(record) != 0 && len(record) != dos.RecordSize {
+		return nil, fmt.Errorf("%s has %d bytes, not %d", filepath.Join(state, recordFile), len(record), dos.RecordSize)
+	}
+	e := &Engine{prog: prog, data: data, state: state, record: record,
+		useCD: keys[musicKey] != "mod", pulses: map[uint8]int{}}
+	return e, e.launch(from, ns)
+}
+
+// save keeps the options and high scores.
+func (e *Engine) save(record []byte) {
+	e.record = record
+	if e.state == "" {
+		return
+	}
+	if err := settings.SaveFile(e.state, recordFile, record); err != nil {
+		fmt.Fprintln(os.Stderr, "Could not save the options and high scores:", err)
+	}
 }
 
 // musicKey is music=cd or music=mod in settings.ini.
@@ -115,8 +143,9 @@ func (e *Engine) toggleCD() {
 	}
 }
 
-func (e *Engine) setTable(table int, ns int64) error {
-	m, err := dos.Load(e.data, e.prog, table)
+// launch starts the program anew.
+func (e *Engine) launch(from Start, ns int64) error {
+	m, err := dos.Load(e.data, e.prog, from.Table)
 	if err != nil {
 		return err
 	}
@@ -125,31 +154,45 @@ func (e *Engine) setTable(table int, ns int64) error {
 		return err
 	}
 	e.stop()
-	e.table, e.m, e.audio, e.ended = table, m, audio, false
+	m.Record, m.Save = e.record, e.save
+	m.SkipIntro = from.NoIntro || from.Options
+	if from.Options {
+		m.Args = " /O"
+	}
+	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
-	run, done := make(chan bool), make(chan bool)
+	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
 	m.OnFrame = func(*dos.Machine) bool {
-		done <- true
+		done <- nil
 		return <-run
 	}
-	go func() {
-		defer close(done)
-		if err := m.Run(); !errors.Is(err, dos.ErrStopped) {
-			e.failed = fmt.Errorf("frame %d: %w", m.Frame, err)
-			fmt.Fprintln(os.Stderr, "The table stopped at", e.failed)
-		}
-	}()
+	go func() { done <- m.Run() }()
 	e.wait()
-	e.start, e.ticks, e.samples, e.now = ns, 0, 0, ns
+	e.due, e.now = float64(ns)+e.frame(), ns
 	e.render()
 	return nil
 }
 
-// wait lets the program reach the end of its frame.
+// wait lets the program reach the end of its frame. When it has ended, what
+// comes next starts: the menu after a table or the options, or nothing.
 func (e *Engine) wait() {
-	if _, ok := <-e.done; !ok {
-		e.ended = true
+	err := <-e.done
+	if err == nil {
+		return
+	}
+	e.ended = true
+	switch {
+	case errors.Is(err, dos.ErrStopped):
+	case errors.Is(err, dos.ErrQuit) && !e.from.Options:
+	case errors.Is(err, dos.ErrLeft) || e.from.Options && e.m.Screen() == dos.Options:
+		if err := e.launch(Start{NoIntro: true}, e.now); err != nil {
+			e.failed = err
+		}
+	case errors.Is(err, dos.ErrQuit):
+	default:
+		e.failed = fmt.Errorf("frame %d: %w", e.m.Frame, err)
+		fmt.Fprintln(os.Stderr, "The game stopped at", e.failed)
 	}
 }
 
@@ -165,6 +208,15 @@ func (e *Engine) stop() {
 	e.wait()
 }
 
+// frame is how long the current frame is, in ns: the intro and the modes other
+// than the default one run at the VGA's 60 Hz, the rest at its 70.
+func (e *Engine) frame() float64 {
+	if e.m.VGA.Refresh() == 60 {
+		return 1e9 / 59.94
+	}
+	return 1e9 / 70.086
+}
+
 func (e *Engine) step() {
 	for k, n := range e.pulses {
 		if n--; n > 0 {
@@ -174,29 +226,31 @@ func (e *Engine) step() {
 		delete(e.pulses, k)
 		e.m.Key(k, false)
 	}
+	length := e.frame()
+	e.due += length
+	e.samples += length * SampleRate / 1e9
 	e.run <- true
 	e.wait()
 	e.ticks++
-	total := uint64(float64(e.ticks) * SampleRate / TickHz)
-	e.pcm = append(e.pcm, e.audio.Render(int(total-e.samples))...)
-	e.samples = total
+	n := int(e.samples)
+	e.pcm = append(e.pcm, e.audio.Render(n)...)
+	e.samples -= float64(n)
 }
 
 // Advance runs the frames due at ns and hands their sound to sink.
 func (e *Engine) Advance(ns int64, sink func([]byte) error) error {
-	e.now = ns
 	if e.suspended {
-		e.start = ns - e.clock(e.ticks)
+		e.due += float64(ns - e.now)
+		e.now = ns
 		return nil
 	}
-	due := uint64(max(0, float64(ns-e.start)*TickHz/1e9))
-	if due > e.ticks+8 { // after a stall, don't race to catch up
-		due = e.ticks + 8
-		e.start = ns - e.clock(due)
+	e.now = ns
+	if late := float64(ns) - 8*e.frame(); e.due < late { // after a stall, don't race to catch up
+		e.due = late
 	}
 	e.pcm = e.pcm[:0]
 	stepped := false
-	for e.ticks < due && !e.ended {
+	for e.due <= float64(ns) && !e.ended {
 		e.step()
 		stepped = true
 	}
@@ -210,11 +264,9 @@ func (e *Engine) Advance(ns int64, sink func([]byte) error) error {
 	return nil
 }
 
-func (e *Engine) clock(ticks uint64) int64 { return int64(float64(ticks) * 1e9 / TickHz) }
-
 // Next is the host clock at which the next frame is surely due, for hosts that
 // sleep until it.
-func (e *Engine) Next() int64 { return e.start + e.clock(e.ticks+1) + 1 }
+func (e *Engine) Next() int64 { return int64(e.due) + 1 }
 
 func (e *Engine) render() {
 	e.picture = e.m.VGA.Picture(e.picture)
@@ -231,18 +283,44 @@ func (e *Engine) render() {
 	}
 }
 
+// Shape is the size, in square pixels, that a frame is shown in. The tables'
+// pixels are square in every mode; the other screens are drawn for the shape
+// a 4:3 monitor gives them. hosts/macos/game.h has the same.
+func Shape(p image.Point) image.Point {
+	switch p.Y {
+	case 290: // the intro, 290 of 480 lines, here not doubled
+		p.Y = 145
+	case 224: // the menu, 448 lines where 400 fill the monitor
+		p.Y = 269
+	case 200, 400:
+		p.Y = p.Y * 6 / 5
+	}
+	return p
+}
+
 // Frame is the last frame; the next Advance reuses it.
 func (e *Engine) Frame() *image.RGBA { return e.img }
 
 func (e *Engine) State() hostabi.State {
-	s := hostabi.State{Tick: e.ticks, Table: uint32(e.table - 1), Suspended: e.suspended, Mode: modePlaying}
-	switch {
-	case e.ended:
+	s := hostabi.State{Tick: e.ticks, Suspended: e.suspended, Mode: modeStartup}
+	if e.ended {
 		s.Mode, s.Done = modeQuit, true
-	case e.m.State() == dos.StateSetup:
-		s.Mode = modeStartup
-	case e.m.State() == dos.StateAttract:
-		s.Mode = modeAttract
+		return s
+	}
+	switch e.m.Screen() {
+	case dos.Options:
+		s.Mode = modeOptions
+	case dos.Menu:
+		s.Mode = modeSelector
+	case dos.Table:
+		s.Table = uint32(e.m.Table() - 1)
+		switch e.m.State() {
+		case dos.StateSetup:
+		case dos.StateAttract:
+			s.Mode = modeAttract
+		default:
+			s.Mode = modePlaying
+		}
 	}
 	return s
 }
@@ -257,13 +335,16 @@ func (e *Engine) Suspend() error {
 	if e.ended {
 		return nil
 	}
-	for _, k := range []uint8{keyLeft, keyRight, keyEnter, keySpace} {
-		e.m.Key(k, false)
+	if e.m.Screen() == dos.Table {
+		for _, k := range []uint8{keyLeft, keyRight, keyEnter, keySpace} {
+			e.m.Key(k, false)
+		}
 	}
 	return nil
 }
 
 func (e *Engine) Resume(ns int64) error {
-	e.start, e.suspended = ns-e.clock(e.ticks), false
+	e.due += float64(ns - e.now)
+	e.now, e.suspended = ns, false
 	return nil
 }

@@ -15,11 +15,17 @@ What stands in for the DOS extender and the hardware:
 - pMAX services: int 92h gives memory blocks, int 93h selectors, interrupt
   vectors and video memory, int 94h the files of the archive. Their meaning
   was read from how the game uses them, so only what it uses is there.
-- The options record is empty, as on a first start.
+- The options record is empty, as on a first start, or what `--record` gives.
 - The sound driver does nothing. Its two timer callbacks (functions 0Eh and
   0Fh) run once per frame from the wait at 298BCh, after all the optional
   work of the frame, which on a slow computer would be cut short.
-- There is no CD, and the intro and the table menu are skipped.
+- The CD has a data track and 50 audio tracks of 80 seconds that never end.
+- Tables 1 to 4 skip the intro and the menu. Table 0 shows them, and
+  `--args " /O"` the options screen before. There a frame is a turn of the
+  wait that the intro (6E26h) and the menu (25C6h) have, or a wait for a key
+  in text mode.
+- Time, which the intro asks the sound driver for, goes on by one refresh with
+  every frame.
 
 The game measures the refresh rate with the timer (9265h) and stores it at
 CB8Eh for its speed scaling, but never more than 61. The default mode runs

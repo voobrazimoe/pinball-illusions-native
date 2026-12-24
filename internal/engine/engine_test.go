@@ -21,7 +21,7 @@ func TestPlay(t *testing.T) {
 		t.Skip("PI_GAME_DIR is not set")
 	}
 	ns := int64(0)
-	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, 1, false, ns)
+	e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: 1}, false, ns)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestPlay(t *testing.T) {
 		e.Resume(ns)
 		e.Key(keyTab)
 	}
-	if want := 4 * 640 * SampleRate / TickHz * 4; float64(bytes) < want*0.99 || float64(bytes) > want*1.01 {
+	if want := 4 * 640 * SampleRate / 70.086 * 4; float64(bytes) < want*0.99 || float64(bytes) > want*1.01 {
 		t.Fatalf("%d bytes of sound, want about %.0f", bytes, want)
 	}
 }

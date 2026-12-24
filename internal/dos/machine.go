@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
+
 	"pinballillusions/internal/vga"
 	"pinballillusions/internal/x86"
 )
@@ -29,6 +31,7 @@ const (
 
 	entry     = 0x2A3
 	intro     = 0x335 // the call of the intro, before that of the table menu
+	tableLeft = 0x34F // after the call that plays a table
 	frameWait = 0x298BC
 	retrace   = 0x6E26 // the intro's wait for it
 	menuWait  = 0x25C6 // in the menu's wait for the frame callback
@@ -44,6 +47,8 @@ const (
 	noKey      = 0xA2C7
 	menuFrames = 0x1548
 	menuKeys   = 0x340A // the menu's keyboard interrupt
+	tableKeys  = 0xA076 // a table's
+	tableIndex = 0xCC22 // the table that is played, from 0
 	menuCount  = 0x1903 // of keys, a byte
 	menuQueue  = 0x1906 // the last 16 of them
 	menuLast   = 0x1538 // the last four
@@ -67,8 +72,12 @@ type Program struct {
 	Modules []func(*x86.CPU, uint32) // registers a table module at its address
 }
 
-// ErrStopped is the end of a run that OnFrame asked for.
-var ErrStopped = errors.New("stopped")
+// How a run ends.
+var (
+	ErrStopped = errors.New("stopped")            // OnFrame asked for it
+	ErrQuit    = errors.New("the player quit")    // in the menu or the options
+	ErrLeft    = errors.New("the table was left") // only without the menu
+)
 
 type exit struct{ err error }
 
@@ -91,6 +100,8 @@ type Machine struct {
 	// Save gets them when the game saves them.
 	Record []byte
 	Save   func([]byte)
+	// SkipIntro goes to the menu as if a key were pressed in the intro.
+	SkipIntro bool
 
 	prog      Program
 	dir       string
@@ -181,15 +192,30 @@ func (m *Machine) hook(addr uint32) bool {
 	switch addr {
 	case intro:
 		if m.table == 0 {
+			if m.SkipIntro {
+				m.scancode = 0x39
+			}
 			return false
+		}
+		if m.audio != nil { // else the intro does this
+			for i, start := range m.disc() {
+				m.put32(cdTracks+4*uint32(i+1), cdaudio.RedBook(start))
+			}
 		}
 		c.SetAL(uint8(m.table - 1))
 		return true
+	case tableLeft:
+		if m.table != 0 { // the menu needs what the intro loaded
+			panic(exit{ErrLeft})
+		}
 	case retrace:
 		m.endFrame()
 	case menuWait:
 		for m.get32(menuFrames) == c.EAX {
 			m.endFrame()
+		}
+		if m.audio != nil {
+			m.audio.menuFrame(m)
 		}
 	case startTrack:
 		return m.audio != nil && m.audio.first(m)
@@ -265,7 +291,37 @@ func (m *Machine) Key(code uint8, down bool) {
 	mem[lastKey], mem[lastKey2] = code&0x7F, code&0x7F
 }
 
-// State is the state the game is in.
+// Screen is what the program shows.
+type Screen int
+
+const (
+	Intro Screen = iota
+	Options
+	Menu
+	Table
+)
+
+func (m *Machine) Screen() Screen {
+	switch off := m.vectors[1].off; {
+	case m.VGA.Mode() == vga.TextMode:
+		return Options
+	case off == menuKeys:
+		return Menu
+	case off == tableKeys:
+		return Table
+	}
+	return Intro
+}
+
+// Table is the table on the screen, 1 to 4, or 0.
+func (m *Machine) Table() int {
+	if m.Screen() != Table {
+		return 0
+	}
+	return int(m.get16(tableIndex)) + 1
+}
+
+// State is the state a table is in.
 func (m *Machine) State() uint16 { return m.get16(gameState) }
 
 // Heap is the end of the memory in use, from Base.

@@ -23,6 +23,9 @@ const (
 	afterTrack   = 0x9CE6 // order to play after the CD track, 0 to repeat it
 	firstMusic   = 0xF470 // the table's record: ?, kind, order, slot, track, options
 
+	menuCD    = 0x1534 // 1 while the menu's CD track plays; its module waits
+	menuTrack = 51
+
 	startTrack = 0x9BE5 // the call that plays the table's first CD track
 	musicFrame = 0x9DC7 // the music's part of a frame
 )
@@ -43,6 +46,7 @@ type Audio struct {
 		repeat             bool // the track plays over and over, not once
 	}
 	change bool // ask for it again
+	inMenu bool // with music of its own, not the end of the intro's
 	again  bool // it was, for a track that repeats
 }
 
@@ -121,10 +125,31 @@ func (a *Audio) first(m *Machine) bool {
 	return true
 }
 
+// menuFrame runs in every frame of the menu. When a table was left, its music
+// is a CD track, and its module only when that has ended.
+func (a *Audio) menuFrame(m *Machine) {
+	on := &m.C.Mem[Base+menuCD]
+	a.inMenu = a.inMenu || *on == 1
+	switch {
+	case !a.inMenu:
+	case *on == 1 && !(a.UseCD() && a.cd.Playing()):
+		*on = 0
+		a.Driver.SetVolume(256)
+	case a.change && a.UseCD() && a.has(menuTrack):
+		start, _ := a.cd.Disc().Start(menuTrack)
+		if t, ok := a.cd.Disc().Find(start); ok && a.cd.Play(t.Start, t.Sectors) == nil {
+			*on = 1
+			a.Driver.SetVolume(0)
+		}
+	}
+	a.change = false
+}
+
 // frame runs before the game looks at the music it was asked for.
 func (a *Audio) frame(m *Machine) {
 	kind, track := int16(m.get16(musicKind)), m.get16(musicTrack)
 	options := &m.C.Mem[Base+musicOptions]
+	a.inMenu = false
 	if a.again {
 		m.put16(afterTrack, 0)
 		a.again = false
@@ -213,7 +238,7 @@ func (a *Audio) request(r []byte) bool {
 		}
 	case 0x84: // play
 		start, count := binary.LittleEndian.Uint32(r[0x0E:]), int32(binary.LittleEndian.Uint32(r[0x12:]))
-		if !a.HasCD() {
+		if !a.UseCD() {
 			break
 		}
 		if err := a.cd.Play(cdaudio.HSG(start), int(count)); err != nil {

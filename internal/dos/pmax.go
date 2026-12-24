@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// thanks is the text the program ends with when the player quits.
+const thanks = 0x7B4
+
 // The services of the pMAX DOS extender, as far as the game uses them: int
 // 92h memory, int 93h selectors and vectors, int 94h the archive's files.
 func (m *Machine) interrupt(n byte) {
@@ -18,6 +21,8 @@ func (m *Machine) interrupt(n byte) {
 		return
 	}
 	switch {
+	case n == 0x21 && c.AH() == 9 && c.EDX == thanks:
+		panic(exit{ErrQuit})
 	case n == 0x21 && c.AH() == 9:
 		m.stop("the program says: %s", strings.SplitN(m.text(c.DSB+c.EDX), "$", 2)[0])
 	case n == 0x21 && c.AH() == 0x4C:

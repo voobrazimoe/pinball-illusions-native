@@ -23,12 +23,12 @@ func TestCD(t *testing.T) {
 	}
 	for table := 1; table <= TableCount; table++ {
 		ns := int64(0)
-		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, table, true, ns)
+		e, err := Load(dos.Program{Bind: gen.BindProg, Modules: gen.Modules}, dir, Start{Table: table}, true, ns)
 		if err != nil {
 			t.Fatal(err)
 		}
 		run := func(seconds int) {
-			for range int(float64(seconds) * TickHz) {
+			for range seconds * 70 {
 				ns = e.Next()
 				if err := e.Advance(ns, nil); err != nil {
 					t.Fatal(err)

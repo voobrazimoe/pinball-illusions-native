@@ -28,12 +28,15 @@ routine it replaces. The generated Go is made from your own copy, lives in
 
     python3 tools/compare.py game --frames 5000
 
-plays all four tables with random keys in both and compares, after every
+plays all four tables, and the intro and the menu, with random keys in both and compares, after every
 frame, all of the program's memory, the video memory and the palette. They
 are the same over 5000 frames on each table, two of them with two players.
 
-This covers play and the attract mode in the default video mode. The intro,
-the table menu, the options and the other video modes are not part of it yet.
+`--record` runs it with other [options](program.md), which include the video
+mode: 600 frames of each table in 640x480 and 800x600 and 700 of two in
+320x240 are the same. The options screen is, with a few keys, and so are
+visits from the menu to tables and back.
+
 The comparison runs without sound; [sound](sound.md) has its own.
 
 `-music mod` or `-music cd` runs `pirecomp` with sound, prints what plays and
@@ -43,15 +46,20 @@ saves it with `-wav FILE`.
 
 `cmd/pinballillusions` is the game in a window on Windows and Linux, on the
 desktop host shared with Pinball Fantasies and Pinball Dreams (the `trilogy`
-Go module). It is a development build without the menu and options.
+Go module). It is a development build.
 
     CGO_ENABLED=0 GOOS=windows go build -tags recomp -trimpath -ldflags=-H=windowsgui \
         -o build/PinballIllusions.exe ./cmd/pinballillusions
 
 It looks for the unpacked game in `game` beside the program, or where `-game`
-says. F1 to F8 start a game for that many players, Shift are the flippers,
-Down the plunger, Space a nudge, P pauses, Tab goes to the next table, F9
-changes between [CD music and modules](sound.md).
+says. Space skips the intro and the credits. In the menu the cursor keys and
+Enter pick a table or its information, and Esc quits.
+On a table, F1 to F8 start a game for that many players, Shift are the
+flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
+table, Esc and then Y leaves it for the menu. F9 changes between
+[CD music and modules](sound.md). F10 opens the options, except during a game.
+Options, high scores and `settings.ini` are kept in `userdata` beside the
+program.
 
 On macOS, with a GOG installer:
 

@@ -43,7 +43,11 @@ module too.
   ships them. A piece without its track plays from the module.
 - **MOD** plays everything from the modules.
 
-F9 changes between them while playing; `-music mod` starts without the CD.
+F9 changes between them while playing, and the choice is kept.
+
+The intro and the first menu play a module of their own. After a table, the menu
+plays CD track 51 and holds its module at the start, then the module. With MOD
+or without the track, the module starts at once.
 
 One thing is different on purpose. The game measures a track in frames but
 counts at most 61 a second, so in the default 70 Hz mode it would cut every

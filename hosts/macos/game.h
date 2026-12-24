@@ -3,11 +3,13 @@
 #ifndef PF_GAME_H
 #define PF_GAME_H
 #define PF_GAME_NAME "Pinball Illusions"
-/* The refresh of the 350-line mode, which the game runs at. */
+/* The refresh of the menu and the 350-line mode; the others run at 60. */
 #define PF_GAME_HZ 70.086
 #define PF_GAME_WINDOW_WIDTH 960
 #define PF_GAME_WINDOW_HEIGHT 720
-#define PF_GAME_LOGICAL_HEIGHT(w,h) (h)
+/* As Shape in internal/engine. */
+#define PF_GAME_LOGICAL_HEIGHT(w,h) \
+    ((h)==290 ? 145 : (h)==224 ? 269 : (h)==200 || (h)==400 ? (h)*6/5 : (h))
 /* Tab: next table. */
 #define PF_GAME_TAB_KEY 15
 #endif

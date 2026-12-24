@@ -13,6 +13,8 @@ const (
 	dataSectors  = 20000
 	lastTrack    = 51
 	trackSectors = 6000
+
+	cdTracks = 0x35F1B // Red Book start by track number, 4 bytes each
 )
 
 // disc is the first sector of each track from 1 on, then the disc's end.
