@@ -40,7 +40,8 @@ it as `illusion.cfg`.
 | options | 70 Hz | text, 80x25 |
 
 For the two SVGA modes the game tries every BIOS mode number and asks for
-its colors and lines (int 10h AH=1Bh), then uses the mode as four planes with
+its colors and lines (int 10h AH=1Bh; the port leaves out the message about it
+after the options), then uses the mode as four planes with
 the picture in the middle. `internal/vga` has such modes at 2Eh and 30h.
 
 ## Menu

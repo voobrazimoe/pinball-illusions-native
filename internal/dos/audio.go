@@ -29,6 +29,9 @@ const (
 
 	startTrack = 0x9BE5 // the call that plays the table's first CD track
 	musicFrame = 0x9DC7 // the music's part of a frame
+
+	attractState = 1
+	attractRest  = 60 // frames for the last notes before attractAgain
 )
 
 // Audio is the sound card and the CD of a Machine. The CD version of the
@@ -53,6 +56,7 @@ type Audio struct {
 	change bool // ask for it again
 	inMenu bool // with music of its own, not the end of the intro's
 	again  bool // it was, for a track that repeats
+	rest   int  // frames of the attract mode since the music has stopped
 }
 
 // NewAudio gives m sound; without it, the game runs as in tools/oracle.py.
@@ -127,12 +131,16 @@ func (a *Audio) has(track uint16) bool {
 	return track > 1 && ok
 }
 
-// first starts the table's first music from its module when its CD track is
-// not to play, and tells whether it did.
-func (a *Audio) first(m *Machine) bool {
+func (a *Audio) firstMusic(m *Machine) {
 	r := m.get32(firstMusic)
 	a.music.order, a.music.slot, a.music.track = m.get16(r+4), m.get16(r+6), m.get16(r+8)
 	a.music.options, a.music.repeat = m.C.Mem[Base+r+10], true
+}
+
+// first starts the table's first music from its module when its CD track is
+// not to play, and tells whether it did.
+func (a *Audio) first(m *Machine) bool {
+	a.firstMusic(m)
 	a.event = false
 	if a.UseCD() && a.has(a.music.track) {
 		return false
@@ -142,6 +150,22 @@ func (a *Audio) first(m *Machine) bool {
 	m.put16(musicOrder, a.music.order)
 	m.put16(musicSlot, a.music.slot)
 	return true
+}
+
+// attractAgain asks for the table's first music when that of a game's end has
+// stopped. The tunes of tables 1 and 3 go on with it by themselves; those of
+// 2 and 4 stop, and the original stays silent then.
+func (a *Audio) attractAgain(m *Machine) {
+	if m.State() != attractState || !a.Driver.Halted() || a.cd.Playing() && a.volume != 0 {
+		a.rest = 0
+		return
+	}
+	if a.rest++; a.rest < attractRest {
+		return
+	}
+	a.rest = 0
+	a.firstMusic(m)
+	a.change = true
 }
 
 // menuFrame runs in every frame of the menu. When a table was left, its music
@@ -173,6 +197,9 @@ func (a *Audio) frame(m *Machine) {
 	if a.again {
 		m.put16(afterTrack, 0)
 		a.again = false
+	}
+	if kind == 0 && track == 0 {
+		a.attractAgain(m)
 	}
 	switch {
 	case kind < 0 || kind == 0 && track != 0:

@@ -160,6 +160,10 @@ func (d *Driver) SetVolume(v int) { d.volume = max(0, min(v, 256)) }
 // Busy tells whether an effect plays on voice n, from 1 (function 12h).
 func (d *Driver) Busy(n int) bool { return n >= 1 && n <= len(d.voices) && d.voices[n-1].effect }
 
+// Halted tells whether the music has come to a stop by itself, with a speed
+// of 0.
+func (d *Driver) Halted() bool { return d.started && d.halted }
+
 // Ended tells, once, that a jingle has reached its end (the callback of
 // function 11h).
 func (d *Driver) Ended() bool {

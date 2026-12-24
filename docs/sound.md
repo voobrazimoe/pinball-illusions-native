@@ -44,12 +44,17 @@ module too.
 - **MOD** plays everything from the modules.
 
 F9 changes between them while playing, and the choice is kept (`tracks` in
-`settings.ini`). M (`music`) mutes the background music, or the jingles too.
+`settings.ini`). So does TRACKS on the options screen. M (`music`) mutes the background music, or the jingles too.
 
 The intro and the first menu play a module of their own. After a table, the menu
 plays CD track 51 and holds its module at the start, then the module. With MOD
 or without the track, the module starts at once.
 
-One thing is different on purpose. The game measures a track in frames but
+Two things are different on purpose. The tunes for the end of a game on tables
+2 and 4 stop for good, so the original's attract mode stays silent after them;
+those of tables 1 and 3 lead back to the attract music. The port starts that
+music on tables 2 and 4 too.
+
+And the game measures a track in frames but
 counts at most 61 a second, so in the default 70 Hz mode it would cut every
 track short by an eighth. The port waits for the end of the track.

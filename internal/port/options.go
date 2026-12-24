@@ -19,9 +19,8 @@ type Setting struct {
 
 // Texts of the options in the file: places in its index of pointers.
 const (
-	textConfigured = 0xDC // the title, then four lines
-	textOptions    = 0xF0 // the title, then three lines
-	textValues     = 0x100
+	textOptions = 0xF0 // the title, then three lines
+	textValues  = 0x100
 )
 
 // optionValues is how many values each option has.
@@ -172,10 +171,9 @@ func (s *optionsScreen) run() bool {
 			if set[resolution] != before {
 				set[resolution+1] = 0 // the mode is looked for again
 			}
+			// The original warns here that it has to look for the mode on the
+			// SVGA card and may fall back to VGA. The port's always has it.
 			g.saveOptions()
-			if set[resolution] != before && set[resolution] != 0 && set[resolution] != mode320 {
-				s.configured()
-			}
 			return true
 		}
 	}
@@ -219,18 +217,6 @@ func (s *optionsScreen) draw(own []Setting) {
 	}
 }
 
-// configured tells that the card's mode for the resolution will be looked for.
-func (s *optionsScreen) configured() {
-	const left, top, right, bottom = 8, 9, 71, 15
-	s.frame(left, top, right, bottom, s.line(textConfigured, 0))
-	for i := range 4 {
-		s.centreIn(left, right, top+2+i, helpColour, s.line(textConfigured+4+4*i, 0))
-	}
-	s.g.c.SetAH(0)
-	s.g.c.Int(0x16)
-	s.clear()
-}
-
 // The text screen has a character and its colours for each place.
 const (
 	textScreenAt = 0xB8000
@@ -248,11 +234,7 @@ func (s *optionsScreen) put(x, y int, colour uint8, text string) {
 }
 
 func (s *optionsScreen) centre(y int, colour uint8, text string) {
-	s.centreIn(optionsMargin, optionsEnd, y, colour, text)
-}
-
-func (s *optionsScreen) centreIn(left, right, y int, colour uint8, text string) {
-	s.put((left+right+2-len(text))/2, y, colour, text)
+	s.put((optionsMargin+optionsEnd+2-len(text))/2, y, colour, text)
 }
 
 // frame draws an empty one with a title.

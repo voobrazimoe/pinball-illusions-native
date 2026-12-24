@@ -467,7 +467,8 @@ func TestOptions(t *testing.T) {
 	change := []uint8{up, enter, down, enter, enter, enter, enter, enter, enter, down, space, down, enter, enter,
 		0x1E, down, enter, down, enter}
 	for name, keys := range map[string][]uint8{
-		"save":      append(change[:len(change):len(change)], down, down, down, enter, space),
+		// 320x240: for the SVGA modes the original shows a message first
+		"save":      append(change[:len(change):len(change)], enter, enter, down, down, enter),
 		"unchanged": {down, down, down, down, down, down, down, enter},
 		"leave":     append(change[:len(change):len(change)], enter, enter, enter, down, enter),
 		// ends the program

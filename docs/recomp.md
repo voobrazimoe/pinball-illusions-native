@@ -156,7 +156,7 @@ The whole table has the display on top. The scrolling view has it at the
 bottom, as the original, or on top: MATRIX on the options screen, `matrix=top` in
 `settings.ini`, the same setting as in Pinball Fantasies.
 
-The options screen also has VIEW, MUSIC, TRACKS (with a CD) and CRT (where the
+The options screen also has VIEW, MUSIC, TRACKS (CD or modules) and CRT (where the
 host can draw it), which the keys above change as well. They work at once;
 leaving without saving takes them back.
 

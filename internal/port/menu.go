@@ -142,6 +142,8 @@ func (g *Game) menu() uint8 {
 	g.menuCallback(drvFrame, menuOnFrame)
 	g.c.ECX = 0x1999 // for the driver's timer: how long a frame takes
 	g.menuCallback(drvScreen, menuOnRetrace)
+	g.c.ECX = 0x0F
+	g.askMenuDriver(drvStart)
 	g.p8(fromIntro, 0)
 	g.showCredits()
 	g.chooseTable()
