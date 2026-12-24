@@ -9,12 +9,21 @@ import (
 )
 
 // SetAction holds or releases a control of a table, whatever key or button
-// works it. Elsewhere the hosts' keys arrive through Key.
+// works it. In the menu the flippers choose between the table and its
+// information: the macOS host sends them for the side arrows.
 func (e *Engine) SetAction(action uint32, down bool) error {
 	if action >= uint32(len(actionKeys)) {
 		return errors.New("unknown action")
 	}
 	e.held[action] = down
+	if down && !e.ended && e.m.Screen() == dos.Menu {
+		switch action {
+		case hostabi.Left:
+			e.press(cursorLeft)
+		case hostabi.Right:
+			e.press(cursorRight)
+		}
+	}
 	e.holdAction(action)
 	return nil
 }
