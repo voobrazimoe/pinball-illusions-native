@@ -84,7 +84,8 @@ func (g *Game) Routines() []Routine {
 	list = append(list, g.textRoutines()...)
 	list = append(list, g.displayRoutines()...)
 	list = append(list, g.drawRoutines()...)
-	return append(list, g.setupRoutines()...)
+	list = append(list, g.setupRoutines()...)
+	return append(list, g.soundRoutines()...)
 }
 
 // The 68000's registers, which the original keeps in memory.
@@ -121,10 +122,4 @@ func (g *Game) original(addr uint32) {
 	g.c.Push(back)
 	g.c.Call(addr)
 	g.c.Resume(back)
-}
-
-// sound plays the effect that the record at a describes.
-func (g *Game) sound(a uint32) {
-	g.p32(regA0, a)
-	g.original(0x9F2C)
 }

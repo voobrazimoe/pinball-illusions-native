@@ -103,7 +103,6 @@ func (g *Game) effect(a uint32) {
 	case 4:
 		g.music(a)
 	case 5:
-		g.p32(regA0, a)
-		g.original(0x9F88)
+		g.moduleSound(a)
 	}
 }

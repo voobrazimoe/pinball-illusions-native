@@ -415,11 +415,55 @@ func (g *Game) music(record uint32) {
 	g.p16(v+musicStart, g.d16(record+2))
 }
 
+// showLayers copies the display to the screen, on every second row (27D0Ah).
+func (g *Game) showLayers() {
+	const (
+		screenAt = 0xB922 // a variable of the program
+		rows     = 16
+	)
+	text, picture := g.c.Mem[g.layer(textLayer):], g.c.Mem[g.layer(pictureLayer):]
+	at := g.d32(screenAt)
+	for odd := range uint32(2) {
+		g.screen(2 * odd)
+		for y := range uint32(rows) {
+			for x := range uint32(displayWidth / 2) {
+				from := y*displayWidth + 2*x + odd
+				g.put(at+y*2*tableRow+x, text[from]|picture[from])
+			}
+		}
+	}
+}
+
+// keepDisplay puts the display aside for a pause, and restoreDisplay brings it
+// back (28388h, 283A3h).
+func (g *Game) keepDisplay() {
+	g.copyLayer(pictureLayer, pictureKept)
+	g.copyLayer(textLayer, textKept)
+}
+
+func (g *Game) restoreDisplay() {
+	g.copyLayer(pictureKept, pictureLayer)
+	g.copyLayer(textKept, textLayer)
+}
+
+const (
+	textKept    = 0x27D04 // selectors
+	pictureKept = 0x27D06
+)
+
+func (g *Game) copyLayer(from, to uint32) {
+	const size = displayWidth * displayRows
+	copy(g.c.Mem[g.layer(to):][:size], g.c.Mem[g.layer(from):])
+}
+
 // displayRoutines are those of this file, as the original's code calls them.
 func (g *Game) displayRoutines() []Routine {
 	return []Routine{
 		{Addr: 0x0BA9B, Name: "colours", Run: func() { g.displayColours(0xBA83) }},
 		{Addr: 0x0BAB6, Name: "other colours", Run: func() { g.displayColours(0xBA8F) }},
+		{Addr: 0x27D0A, Name: "showLayers", Run: g.showLayers},
+		{Addr: 0x28388, Name: "keepDisplay", Run: g.keepDisplay},
+		{Addr: 0x283A3, Name: "restoreDisplay", Run: g.restoreDisplay},
 		{Addr: 0x27A0E, Name: "animate", Run: g.animate},
 		{Addr: 0x2F35C, Name: "runDisplay", Run: g.runDisplay},
 		{Addr: 0x2F85C, Name: "music", Run: func() { g.music(g.d32(regA0)) }},

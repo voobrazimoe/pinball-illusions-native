@@ -88,11 +88,10 @@ func (g *Game) waitFrame() {
 		callbackNo = 0x2982A
 		wait       = 0x298BC // where the host takes over,
 		drawn      = 0x298EE // and may show the picture
-		musicFrame = 0x298EF
-		copyLayers = 0x27D0A // the display
 	)
 	g.p8(frameDone, 0)
-	g.run(musicFrame, copyLayers)
+	g.musicFrame()
+	g.showLayers()
 	g.drawLamps()
 	g.drawTargets()
 	g.p16(callbackNo, 0)

@@ -276,10 +276,7 @@ func (g *Game) command(s uint32) bool {
 		}
 	case cmdShutHole:
 		g.holeEvent(a, 2, g.d32(at+6))
-	case cmdQuiet:
-		if g.d16(v+waitState) == 5 {
-			g.original(0xB927)
-		}
+	case cmdQuiet: // calls an empty routine
 	case cmdFreeBall:
 		g.freeBall(a)
 	case cmdBalls:

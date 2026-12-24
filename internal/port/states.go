@@ -112,19 +112,8 @@ const (
 
 // Routines that draw and play, not ported yet.
 const (
-	silence     = 0x28388
-	unsilence   = 0x283A3
-	stopTrack   = 0x9C6C
-	goOnTrack   = 0x9CA6
-	pictureFile = 0x26A6D
-	ballEffect  = 0x10080
+	ballEffect = 0x10080
 )
-
-func (g *Game) run(routines ...uint32) {
-	for _, r := range routines {
-		g.original(r)
-	}
-}
 
 func (g *Game) setState(s uint16) { g.p16(g.vars()+gameState, s) }
 
@@ -450,11 +439,11 @@ func (g *Game) pause() {
 	g.p16(pauseFrames, 0)
 	g.p8(keyTyped, 0)
 	g.p8(v+musicOn, 0)
-	g.run(silence, stopTrack)
+	g.keepDisplay()
+	g.stopMusic()
 	for {
 		g.p16(pauseFrames, g.d16(pauseFrames)+1)
 		if g.pressed(keyDebug) {
-			g.run(pictureFile)
 			g.p8(keyTyped, 0)
 		}
 		if g.d8(v+keyEscape) != 0 {
@@ -468,11 +457,6 @@ func (g *Game) pause() {
 		if g.d8(keyTyped) != 0 {
 			break
 		}
-		const regA6 = 0x18
-		a6 := g.d32(regA6)
-		g.run(pictureFile)
-		g.p32(regVars, v)
-		g.p32(regA6, a6)
 		g.waitFrame()
 		g.scroll()
 		g.clearDisplay()
@@ -483,7 +467,8 @@ func (g *Game) pause() {
 			g.print(textAnyButton)
 		}
 	}
-	g.run(unsilence, goOnTrack)
+	g.restoreDisplay()
+	g.goOnMusic()
 	g.p8(v+keyPause, 0)
 	g.p8(v+musicOn, 0xFF)
 }
@@ -653,7 +638,6 @@ func (g *Game) attract() {
 	g.p8(v+gameOver, 0)
 	g.p16(v+players, 0)
 	if g.pressed(keyDebug) {
-		g.run(pictureFile)
 		g.p8(keyTyped, 0)
 	}
 	g.waitFrame()

@@ -1,0 +1,295 @@
+package port
+
+// The sound driver has one far entry that takes a function's number, and the
+// CD is asked through MSCDEX. The host answers both.
+
+// Variables of the program.
+const (
+	driverEntry  = 0x98A0 // a far pointer
+	musicPaused  = 0x9C6B
+	moduleVolume = 0x9CA0 // now, and before the pause
+	cdVolume     = 0x9CA4 // the same
+	jingleEnded  = 0x9CE5 // the driver sets it
+	nextModule   = 0x9CE6 // to start when the track ends: order and slot
+	trackFrames  = 0x9DBD // that the track still plays
+	trackNow     = 0x9DC1
+	trackPlays   = 0x9DC5
+	jinglePlays  = 0x9DC6
+	soundRank    = 0x9F86 // of the effect that plays
+
+	moduleFull = 0x100
+	cdFull     = 0xC0
+
+	endsAlone = 1 // of a level: the track is timed,
+	mutesCD   = 4 // the jingle silences the CD
+)
+
+// Functions of the driver.
+const (
+	drvPause  = 0x02 // and goes on
+	drvPoll   = 0x06 // tells the program of a jingle's end
+	drvSample = 0x07
+	drvPlay   = 0x08
+	drvRaw    = 0x09
+	drvJingle = 0x0A
+	drvVolume = 0x0C
+	drvBusy   = 0x12
+)
+
+func (g *Game) driver(function uint32) {
+	c := g.c
+	c.EAX = function
+	c.Push(uint32(c.CS))
+	c.Push(0)
+	c.CallFar(c.CSB + driverEntry)
+}
+
+// paused does what the driver must not disturb.
+func (g *Game) paused(f func()) {
+	g.driver(drvPause)
+	f()
+	g.driver(drvPause)
+}
+
+func (g *Game) setModuleVolume(v uint16) {
+	g.p16(moduleVolume, v)
+	g.c.SetBX(v)
+	g.driver(drvVolume)
+}
+
+// playModule starts one at a place in it, as the main music or as a jingle.
+func (g *Game) playModule(function uint32, order, slot uint16) {
+	g.c.SetBX(order)
+	g.c.SetCX(slot)
+	g.driver(function)
+}
+
+// voiceFree tells whether an effect of this rank may play (9F5Ch). The
+// original takes over the rank even if it may not.
+func (g *Game) voiceFree(rank uint16) bool {
+	g.c.SetDL(effectVoice)
+	g.driver(drvBusy)
+	free := g.c.EAX == 0 || rank >= g.d16(soundRank)
+	g.p16(soundRank, rank)
+	return free
+}
+
+const effectVoice = 4
+
+// Of an effect's record.
+const (
+	soundPriority = 0x02
+	soundVolume   = 0x04
+	soundNote     = 0x06
+	soundSize     = 0x08
+	soundSlot     = 0x12 // of a module's sample
+	soundSample   = 0x14
+	soundData     = 0x16
+)
+
+// sound plays the effect that the record at a describes (9F2Ch).
+func (g *Game) sound(a uint32) {
+	g.p32(regA0, a)
+	if !g.voiceFree(g.d16(a + soundPriority)) {
+		return
+	}
+	c := g.c
+	c.SetFS(c.DS)
+	c.SetDL(effectVoice)
+	c.ESI = g.d32(a + soundData)
+	c.ECX = uint32(g.d16(a + soundSize))
+	c.SetBL(g.d8(a + soundNote))
+	c.SetBH(g.d8(a + soundVolume))
+	g.driver(drvRaw)
+}
+
+// moduleSound plays a sample of a module (9F88h).
+func (g *Game) moduleSound(a uint32) {
+	g.p32(regA0, a)
+	if !g.voiceFree(g.d16(a + soundPriority)) {
+		return
+	}
+	c := g.c
+	c.SetDL(effectVoice)
+	c.SetCL(g.d8(a + soundSample))
+	c.SetCH(g.d8(a + soundSlot))
+	c.SetBL(g.d8(a + soundNote))
+	c.SetBH(g.d8(a + soundVolume))
+	g.driver(drvSample)
+}
+
+// Requests to the CD, in the program's memory. DOS only sees a copy.
+const (
+	cdStop       = 0x35E94
+	cdPlay       = 0x35EA1
+	cdPlayFrom   = cdPlay + 0x0E
+	cdPlayCount  = cdPlay + 0x12
+	cdControl    = 0x35EDC
+	cdRequest    = 25 * 4
+	cdDrive      = 0x3631B
+	cdTracks     = 0x35F1B // where they start: frame, second and minute
+	framesSecond = 75
+)
+
+func (g *Game) askCD(request uint32) {
+	const pmax, segments = 0x93, 0x13
+	c := g.c
+	es := c.ES
+	c.SetAH(segments)
+	c.Int(pmax)
+	copy(c.Mem[c.Base(c.AX()):], g.mem[request:request+cdRequest])
+	c.SetES(es)
+	c.SetBX(0)
+	c.SetCX(g.d16(cdDrive))
+	c.SetAX(0x1510)
+	c.Int(0x2F)
+}
+
+// setCDVolume does that for both channels (35C09h).
+func (g *Game) setCDVolume(v uint8) {
+	const (
+		pmax, segments = 0x93, 0x13
+		data           = 0x1A // after the request
+	)
+	g.p8(cdControl+data+4, v)
+	g.p8(cdControl+data+2, v)
+	g.p8(cdControl+2, 12) // write
+	g.p16(cdControl+0x12, 9)
+	g.c.SetAH(segments)
+	g.c.Int(pmax)
+	g.p16(cdControl+0x10, g.c.BX())
+	g.p16(cdControl+0x0E, data)
+	g.askCD(cdControl)
+}
+
+// cdFrame counts the CD's frames to a place (35E65h).
+func cdFrame(place uint32) uint32 {
+	return (place>>16*60+place>>8&0xFF)*framesSecond + place&0xFF
+}
+
+// playTrack plays one of the CD and sets when it ends (9D83h).
+func (g *Game) playTrack(track uint32) {
+	const noEnd = 0x32200 // 3 minutes 34 seconds for the last track
+	g.p32(trackNow, track)
+	g.askCD(cdStop)
+	from, to := g.d32(cdTracks+4*track), g.d32(cdTracks+4*track+4)
+	count := cdFrame(noEnd)
+	if int32(to) >= 0 {
+		count = cdFrame(to) - cdFrame(from)
+	}
+	g.p32(cdPlayFrom, from)
+	g.p32(cdPlayCount, count)
+	g.askCD(cdPlay)
+	if g.d8(g.vars()+musicLevel)&endsAlone != 0 {
+		g.p32(trackFrames, uint32(uint64(count)*uint64(g.d16(refresh))/framesSecond))
+	}
+}
+
+func (g *Game) cdMusic(volume uint8) {
+	g.p8(cdVolume, volume)
+	g.setCDVolume(volume)
+}
+
+// countTrack waits for the end of a track, which then starts again or is
+// followed by the module (9CEAh).
+func (g *Game) countTrack() {
+	left := g.d32(trackFrames) - 1
+	g.p32(trackFrames, left)
+	switch {
+	case left != 0:
+	case g.d8(musicPaused) == 0xFF:
+		g.p32(trackFrames, 1)
+	case g.d16(nextModule) == 0:
+		g.paused(func() {
+			g.askCD(cdStop)
+			g.playTrack(g.d32(trackNow))
+		})
+	default:
+		g.p8(trackPlays, 0)
+		g.paused(func() {
+			g.cdMusic(0)
+			order := g.d16(nextModule)
+			g.p16(nextModule, 0)
+			g.playModule(drvPlay, order, g.d16(nextModule+2))
+			g.setModuleVolume(moduleFull)
+		})
+	}
+}
+
+// musicFrame starts what music was asked for (298EFh, 9DC7h).
+func (g *Game) musicFrame() {
+	const host = 0x9DC7 // changes the order
+	g.c.Hook(host)
+	g.countTrack()
+	v := g.vars()
+	if g.d8(jingleEnded) == 0xFF {
+		g.p8(jingleEnded, 0)
+		g.p8(jinglePlays, 0)
+		if g.d8(trackPlays) == 0xFF {
+			g.p8(v+musicLevel, g.d8(v+musicLevel+1))
+			g.paused(func() { g.cdMusic(cdFull) })
+			g.setModuleVolume(0)
+		}
+	}
+	order, slot := g.d16(v+musicPosition), g.d16(v+musicRow)
+	if track := g.d16(v + musicTrack); track != 0 && g.d8(jinglePlays) != 0xFF {
+		g.p8(trackPlays, 0xFF)
+		g.paused(func() {
+			g.p16(nextModule, order)
+			g.p16(nextModule+2, slot)
+			g.p16(v+musicStart, 0)
+			g.p16(v+musicTrack, 0)
+			g.playTrack(uint32(track))
+			g.cdMusic(cdFull)
+			g.setModuleVolume(0)
+		})
+	}
+	switch start := g.s16(v + musicStart); {
+	case start < 0:
+		g.p8(trackPlays, 0)
+		g.paused(func() {
+			g.cdMusic(0)
+			g.p32(trackFrames, 0xFFFFFFFF)
+		})
+		g.playModule(drvPlay, order, slot)
+		g.setModuleVolume(moduleFull)
+	case start > 0:
+		g.p8(jinglePlays, 0xFF)
+		if g.d8(v+musicLevel)&mutesCD != 0 {
+			g.paused(func() { g.cdMusic(0) })
+		}
+		g.setModuleVolume(moduleFull)
+		g.playModule(drvJingle, order, slot)
+	}
+	g.p16(v+musicStart, 0)
+	g.driver(drvPoll)
+}
+
+// stopMusic silences it for a pause, and goOnMusic brings it back (9C6Ch,
+// 9CA6h).
+func (g *Game) stopMusic() {
+	g.p8(musicPaused, 0xFF)
+	g.p16(moduleVolume+2, g.d16(moduleVolume))
+	g.setModuleVolume(0)
+	g.p8(cdVolume+1, g.d8(cdVolume))
+	g.paused(func() { g.setCDVolume(0) })
+}
+
+func (g *Game) goOnMusic() {
+	g.p8(musicPaused, 0)
+	g.paused(func() { g.setCDVolume(g.d8(cdVolume + 1)) })
+	if g.d16(moduleVolume+2) != 0 {
+		g.setModuleVolume(moduleFull)
+	}
+}
+
+// soundRoutines are those of this file, as the original's code calls them.
+func (g *Game) soundRoutines() []Routine {
+	return []Routine{
+		{Addr: 0x09C6C, Name: "stopMusic", Run: g.stopMusic},
+		{Addr: 0x09CA6, Name: "goOnMusic", Run: g.goOnMusic},
+		{Addr: 0x09F2C, Name: "sound", Run: func() { g.sound(g.d32(regA0)) }},
+		{Addr: 0x09F88, Name: "moduleSound", Run: func() { g.moduleSound(g.d32(regA0)) }},
+		{Addr: 0x298EF, Name: "musicFrame", Run: g.musicFrame},
+	}
+}
