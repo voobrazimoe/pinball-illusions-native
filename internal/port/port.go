@@ -37,6 +37,8 @@ type Routine struct {
 	Run  func()
 	// Flag, if set, is what callers test after it.
 	Flag func(c *x86.CPU) bool
+	// Waits tells that it waits for the next frame.
+	Waits bool
 }
 
 // Routines lists all of them.
@@ -50,6 +52,14 @@ func (g *Game) Routines() []Routine {
 		{Addr: 0x12C20, Name: "bounce", Run: of(g.bounce)},
 		{Addr: 0x133BF, Name: "step", Run: g.step},
 		{Addr: 0x144AD, Name: "controls", Run: g.controls},
+		{Addr: 0x2A4F8, Name: "attract", Run: g.attract, Waits: true},
+		{Addr: 0x2A976, Name: "setup", Run: g.setup, Waits: true},
+		{Addr: 0x2AA90, Name: "names", Run: g.names, Waits: true},
+		{Addr: 0x2B1DC, Name: "serve", Run: g.serve, Waits: true},
+		{Addr: 0x2B76E, Name: "play", Run: g.play, Waits: true},
+		{Addr: 0x2BAD5, Name: "relaunch", Run: g.relaunch, Waits: true},
+		{Addr: 0x2BB3E, Name: "again", Run: g.again, Waits: true},
+		{Addr: 0x2BBC6, Name: "bonus", Run: g.bonus, Waits: true},
 		{Addr: 0x2C1DA, Name: "zones", Run: g.zones},
 		{Addr: 0x2C7FC, Name: "triggers", Run: g.triggers},
 		{Addr: 0x2CB69, Name: "countDown", Run: g.countDown},

@@ -4,6 +4,7 @@ package port_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/maphash"
@@ -122,7 +123,7 @@ func TestPlay(t *testing.T) {
 			if m.Frame == 300 {
 				k = newChecker(m)
 				for _, r := range g.Routines() {
-					if r.Name != "moveBalls" { // or it would hide the others
+					if r.Name != "moveBalls" && !r.Waits { // or they would hide the others
 						m.C.Ports[r.Addr] = func() { k.compare(r) }
 					} else {
 						delete(m.C.Ports, r.Addr)
@@ -227,12 +228,77 @@ func TestRandom(t *testing.T) {
 
 // TestSame plays the same game twice, with the routines and with their
 // translations, and compares the memory and the picture after every frame.
-func TestSame(t *testing.T) {
+func TestSame(t *testing.T) { same(t, 4000, play) }
+
+// TestGames does the same for whole games, with bonuses and names: the balls
+// get lost quickly, and every score is a high score.
+func TestGames(t *testing.T) {
+	same(t, 12000, func(m *dos.Machine, r *rand.Rand) {
+		f := m.Frame
+		if f == 100 { // before the first game
+			mem := m.Heap()
+			v := binary.LittleEndian.Uint32(mem[0x14:])
+			for i := range uint32(5) {
+				clear(mem[v+0xCFC+10*i+3:][:7])
+			}
+		}
+		if f > 300 && f%400 == 0 { // it is the last ball, or there is an extra ball
+			mem := m.Heap()
+			v := binary.LittleEndian.Uint32(mem[0x14:])
+			if r.IntN(3) > 0 {
+				mem[v+0xD36] = 1
+			} else {
+				mem[binary.LittleEndian.Uint32(mem[v+0xD76:])+0x10] = 1
+			}
+		}
+		press := func(keys ...uint8) { m.Key(keys[r.IntN(len(keys))], true) }
+		switch {
+		case f < 120:
+		case f%50 == 10: // releases what the others press
+			for k := range uint8(0x9D) {
+				m.Key(k, false)
+			}
+		case f%50 == 0: // launch, or the end of a name
+			if m.State() != dos.StateName || r.IntN(8) == 0 {
+				press(0x1C)
+			}
+		case f%50 == 20:
+			press(0x1E, 0x30, 0x0E, 0x02, 0x2C)
+		case f%400 == 30 && f/3000%2 == 0: // players
+			press(0x3B, 0x3C, 0x3D)
+		case f%700 == 40: // a pause
+			press(0x19)
+		case f%50 == 45: // Esc asks whether to quit, but not during play
+			mem := m.Heap()
+			paused := mem[binary.LittleEndian.Uint32(mem[0x14:])+0xE5F] != 0
+			if st := m.State(); r.IntN(3) == 0 && (paused || st == 1 || st == dos.StateServe && r.IntN(3) == 0) {
+				press(0x01)
+			}
+		case f%50 == 25:
+			press(0x2A, 0x36, 0x39)
+		case f%350 == 35: // more players, the sound, and the debugging key
+			press(0x9C, 0x32, 0x7F)
+		}
+	})
+}
+
+// TestAttract does it without a game, with Esc and then another key at times.
+func TestAttract(t *testing.T) {
+	same(t, 6000, func(m *dos.Machine, r *rand.Rand) {
+		if f := m.Frame; f > 5000 {
+			m.Key([]uint8{0x01, 0x31, 0x7F}[f/20%3], f%20 < 10)
+		}
+	})
+}
+
+func same(t *testing.T, frames int, play func(*dos.Machine, *rand.Rand)) {
 	forTables(t, func(t *testing.T, table int) {
-		const frames = 4000
-		type frame struct{ mem, video uint64 }
+		type frame struct {
+			mem, video uint64
+			state      uint16
+		}
 		seed := maphash.MakeSeed()
-		game := func(ported bool, each func(frame) bool) error {
+		game := func(ported bool, each func(f frame, mem []byte) bool) error {
 			m := machine(t, table)
 			if ported {
 				port.Install(m.C, dos.Base)
@@ -251,14 +317,14 @@ func TestSame(t *testing.T) {
 					h.Write(m.VGA.Planes[i][:])
 				}
 				h.Write(m.VGA.DAC[:])
-				return each(frame{maphash.Bytes(seed, mem), h.Sum64()}) && m.Frame < frames
+				return each(frame{maphash.Bytes(seed, mem), h.Sum64(), m.State()}, mem) && m.Frame < frames
 			}
 			return m.Run()
 		}
 		want := make(chan frame, 64)
 		stop := make(chan struct{})
 		defer close(stop)
-		go game(false, func(f frame) bool {
+		go game(false, func(f frame, _ []byte) bool {
 			select {
 			case want <- f:
 				return true
@@ -267,12 +333,28 @@ func TestSame(t *testing.T) {
 			}
 		})
 		n := 0
-		err := game(true, func(f frame) bool {
+		states := map[uint16]int{}
+		defer func() { t.Log("frames in each state:", states) }()
+		err := game(true, func(f frame, mem []byte) bool {
 			if w := <-want; w != f {
 				t.Errorf("frame %d differs: memory %v, picture %v", n, w.mem != f.mem, w.video != f.video)
+				i, at := 0, []string{}
+				game(false, func(_ frame, want []byte) bool {
+					if i++; i <= n {
+						return true
+					}
+					for a := range want {
+						if want[a] != mem[a] && len(at) < 20 {
+							at = append(at, fmt.Sprintf("%X: %02X, not %02X", a, mem[a], want[a]))
+						}
+					}
+					return false
+				})
+				t.Log("state", f.state, "not", w.state, at)
 				return false
 			}
 			n++
+			states[f.state]++
 			return true
 		})
 		if !errors.Is(err, dos.ErrStopped) {

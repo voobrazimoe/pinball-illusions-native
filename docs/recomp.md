@@ -51,7 +51,9 @@ movement and balls that hit each other (`step`, `hit`), nudges, tilt and the
 flippers (`controls`). And it has the rules of the tables: lanes, ramps and
 holes, targets (`rules`), goals, counters and values that change by themselves
 (`goals`), the scripts and modes (`script`), points (`score`) and blinking
-lamps (`lamps`). The table's data says what counts when; the code only runs
+lamps (`lamps`). The states of a game are there too: serving, play, lost and
+extra balls, the bonus, high scores and their names, pauses, and what a table
+shows without a game (`states`). The table's data says what counts when; the code only runs
 it. A routine works on the program's memory like the
 original, so the rest of the translation runs beside it. `PORTS` in
 `tools/x86go.py` lists the addresses; a new routine goes there and into
@@ -70,6 +72,8 @@ The game runs these by default, and the translation alone with
   stay unchecked.
 - `TestSame` plays 4000 frames on each table with and without the port and
   compares memory and picture after each.
+- `TestGames` does that for 12000 frames of whole games with several players,
+  extra balls, pauses and names, `TestAttract` for a table without a game.
 
 They leave out the 68000's registers and the scratch memory of the contact
 test, which nothing reads afterwards.
