@@ -26,6 +26,9 @@ var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x
 	// the menu
 	{0x0131B, 0x0131D}, {0x0140A, 0x0150C}, {0x0153C, 0x01540}, {0x0154C, 0x01550}, {0x01554, 0x01890},
 	{0x02E31, 0x02E35}, {0x03B47, 0x03B4B}, {0x03B4F, 0x03B72}, {0x05D67, 0x05DCF}, {0x05E1D, 0x05E21},
+	// the intro
+	{0x01550, 0x01554}, {0x0618D, 0x061D9}, {0x35EDC, 0x35F1B}, {0x0634E, 0x06352}, {0x06354, 0x06356}, {0x0635E, 0x06360}, {0x06380, 0x0698A}, {0x08118, 0x08134},
+	{0x0813C, 0x08A3C}, {0x08D3C, 0x0903D},
 	// loading
 	{0x0933E, 0x0933F}, {0x0911E, 0x0911F}, {0x098FE, 0x09944}, {0x0A320, 0x0A322}, {0x0A113, 0x0A117}, {0x0A2BB, 0x0A2C7}, {0x0A322, 0x0A323},
 	{0x0A72B, 0x0AA2B}, {0x0B5B2, 0x0B5B6}, {0x0B721, 0x0B725}, {0x0B735, 0x0B743},
@@ -435,6 +438,23 @@ func TestCredits(t *testing.T) {
 	})
 }
 
+// TestIntro watches the intro to its end and beyond, and skips it at two places.
+func TestIntro(t *testing.T) {
+	for name, skip := range map[string]int{"all": -1, "start": 500, "text": 5000} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sameRun(t, withIntro, nil, max(9000, skip+500), func(m *dos.Machine, r *rand.Rand) {
+				if m.Frame == skip || m.Frame == skip+5 {
+					m.Key(0x39, m.Frame == skip)
+				}
+			})
+		})
+	}
+}
+
+// withIntro is no table: the run begins with the intro, and not with the menu.
+const withIntro = -1
+
 // sameRun does it for one table, or from the menu on.
 func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
 	type frame struct {
@@ -444,8 +464,8 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 	seed, replay := maphash.MakeSeed(), false
 	var planes [2][4][0x10000]byte // of the last frame, translated and ported
 	game := func(ported bool, each func(f frame, mem []byte) bool) error {
-		m := machine(t, table)
-		m.Record, m.SkipIntro = options, true
+		m := machine(t, max(table, 0))
+		m.Record, m.SkipIntro = options, table != withIntro
 		if ported {
 			port.Install(m.C, dos.Base)
 		}
@@ -459,7 +479,7 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 			for _, s := range scratch {
 				clear(mem[s[0]:s[1]])
 			}
-			if moved = moved || table == 0 && m.Table() != 0; moved {
+			if moved = moved || table <= 0 && m.Table() != 0; moved {
 				clear(mem)
 			}
 			var h maphash.Hash

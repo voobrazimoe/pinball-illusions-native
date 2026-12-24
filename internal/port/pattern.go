@@ -12,11 +12,9 @@ func (g *Game) setMenuMode() {
 	g.p8(textScreen, 1)
 	g.register(sequencerPort, 1, 0x89)
 	g.unlock()
-	for _, r := range [...][2]uint8{{0x01, 0x25}, {0x02, 0x27}, {0x03, 0x8F}, {0x04, 0x2A}, {0x05, 0x90},
+	g.registers(crtcPort, [][2]uint8{{0x01, 0x25}, {0x02, 0x27}, {0x03, 0x8F}, {0x04, 0x2A}, {0x05, 0x90},
 		{0x06, 0x0E}, {0x07, 0x3E}, {0x09, 0x41}, {0x10, 0xD7}, {0x11, 0x2C}, {0x12, 0xBF}, {0x13, 0x17},
-		{0x14, 0}, {0x15, 0xD6}, {0x16, 0xF8}, {0x17, 0xE3}} {
-		g.register(crtcPort, r[0], r[1])
-	}
+		{0x14, 0}, {0x15, 0xD6}, {0x16, 0xF8}, {0x17, 0xE3}})
 	const lines480 = 0xC0
 	g.c.Out(miscPort, g.c.In(miscRead)|lines480)
 	for i := uint8(16); i > 0; i-- {
@@ -39,16 +37,18 @@ func (g *Game) textMode() {
 
 func (g *Game) clearVideo(size uint32) {
 	g.register(sequencerPort, 2, 0x0F)
+	g.fillVideo(size, 0)
+}
+
+func (g *Game) fillVideo(size uint32, b uint8) {
 	for a := range size {
-		g.put(a, 0)
+		g.put(a, b)
 	}
 }
 
 // fillLine draws the line below the picture.
 func (g *Game) fillLine() {
-	for a := range uint32(menuBytes) {
-		g.put(a, 0xFF)
-	}
+	g.fillVideo(menuBytes, 0xFF)
 }
 
 func (g *Game) startScroll() {

@@ -39,6 +39,7 @@ const (
 const (
 	keyTab   = 0x0F
 	keyEnter = 0x1C
+	keyJoin  = 0x9C // Enter of the number pad
 	keyLeft  = 0x2A
 	keyRight = 0x36
 	keySpace = 0x39

@@ -54,6 +54,8 @@ type Routine struct {
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
 	list := []Routine{
+		{Addr: 0x0757D, Name: "intro", Run: g.playIntro, Waits: true},
+		{Addr: 0x07182, Name: "silentMenu", Run: g.silentMenu},
 		{Addr: 0x04CFB, Name: "menu", Run: func() { g.c.SetAL(g.menu()) }, Waits: true},
 		{Addr: 0x0A323, Name: "playTable", Run: func() { g.playTable(g.c.AL()) }, Waits: true},
 		{Addr: 0x1023E, Name: "moveBalls", Run: g.moveBalls},

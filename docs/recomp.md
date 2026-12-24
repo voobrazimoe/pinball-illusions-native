@@ -64,8 +64,8 @@ sound driver and the CD. `load` gets a table's files and memory, runs its
 states and frees all of it; `screen` has the video modes, the table's picture
 and fading, and `flippers` makes the flippers' pictures and shapes. `menu` is
 the credits and the choice of a table, with its background in `pattern`, its
-text in `pages` and the information about the tables in `info`. Still
-translated are the intro and the options.
+text in `pages` and the information about the tables in `info`. `intro` is
+the intro. Still translated are the options and what starts the program.
 
 The table's data says what counts when; the code only runs it. The pictures of
 the balls are code in the original, one instruction for each pixel;
@@ -78,6 +78,7 @@ The game runs these by default, and the translation alone with
 `PI_PORT=translated`; `pirecomp` always runs the translation. The tests need
 `PI_GAME_DIR`, the unpacked game:
 
+- `TestIntro` watches the intro to its end, and skips it at two places.
 - `TestMenu` uses all keys of the menu, looks at each table's information and
   at the hidden greetings; `TestCredits` waits for all figures and colours.
 - `TestVisits` goes from the menu to each table and back. The port's menu asks
@@ -126,7 +127,8 @@ Go module). It is a development build.
 It looks for the unpacked game in `game` beside the program, or where `-game`
 says. Space skips the intro and the credits. In the menu the cursor keys and
 Enter pick a table or its information, and Esc quits.
-On a table, F1 to F8 start a game for that many players, Shift are the
+On a table, Enter starts a game, and adds a player until the first ball is
+launched, as in Pinball Fantasies. F1 to F8 set the number of players. Shift are the
 flippers, Down the plunger, Space a nudge, P pauses, Tab goes to the next
 table, Esc and then Y leaves it for the menu. As in the original, the
 plunger always launches at once and with the same force. A ball lost soon
@@ -136,6 +138,7 @@ These keys are the port's, not the original's:
 
 | Key | Does |
 | --- | --- |
+| Enter | starts a game or adds a player; the original has the number pad's Enter for that, and this one launches, as it still does with the later balls |
 | S | the next CRT profile, where the host can draw them |
 | M | music and jingles, jingles only, or effects only; the original has on and off |
 | F9 | [CD tracks or modules](sound.md) |

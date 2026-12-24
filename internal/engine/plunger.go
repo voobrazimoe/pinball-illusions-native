@@ -11,7 +11,7 @@ func (e *Engine) PlungerTarget(int32) {}
 // PlungerFire is the mouse button.
 func (e *Engine) PlungerFire() {
 	if e.mousePlunger() {
-		e.Key(keyEnter)
+		e.press(keyEnter)
 	}
 }
 

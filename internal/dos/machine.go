@@ -57,6 +57,7 @@ const (
 	menuLast   = 0x1538 // the last four
 	gameState  = 0xCBCC
 	fields     = 0x14   // points to the tables' other variables
+	canJoin    = 0xD30  // of those: set until the first ball is over
 	laneBall   = 0x2906 // of those: points to the number of the ball at the plunger, or 0
 )
 
@@ -368,6 +369,18 @@ func (m *Machine) State() uint16 { return m.get16(gameState) }
 func (m *Machine) Waiting() bool {
 	lane := m.get32(m.get32(fields) + laneBall)
 	return m.C.Mem[Base+lane] != 0
+}
+
+// Joining tells whether a table waits for a game to start, or for the first
+// ball's launch, when more players can still join.
+func (m *Machine) Joining() bool {
+	switch m.State() {
+	case StateAttract:
+		return true
+	case StateServe:
+		return m.C.Mem[Base+m.get32(fields)+canJoin] != 0
+	}
+	return false
 }
 
 // Heap is the end of the memory in use, from Base.

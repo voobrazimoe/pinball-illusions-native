@@ -30,8 +30,10 @@ func (e *Engine) hold(k uint8, down bool) {
 }
 
 // Key presses a DOS make code for a few frames. On a table, Tab goes to the
-// next one. F10 opens the
-// options, but not during a game, which it would end.
+// next one. F10 opens the options, but not during a game, which it would end.
+// Enter starts a game, and adds a player until the first ball is launched, as
+// in Pinball Fantasies; the original has the number pad's for that, and
+// launches with this one, which is left for the later balls.
 func (e *Engine) Key(code uint8) {
 	// The hosts send 127 for every key without a code of their own, the
 	// flippers' Shift, Ctrl and Alt too. For the game that is a debugging
@@ -53,9 +55,16 @@ func (e *Engine) Key(code uint8) {
 			e.failed = e.launch(Start{Options: true}, e.now)
 		}
 	default:
-		e.m.Key(code, true)
-		e.pulses[code] = pulse
+		if code == keyEnter && table != 0 && e.m.Joining() {
+			code = keyJoin
+		}
+		e.press(code)
 	}
+}
+
+func (e *Engine) press(code uint8) {
+	e.m.Key(code, true)
+	e.pulses[code] = pulse
 }
 
 // Gamepad: on a table, shoulders and triggers are the flippers, A or Down the

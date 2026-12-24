@@ -13,7 +13,7 @@ const (
 	infoFade    = 0x5767 // the colours now,
 	infoColours = 0x5A67 // and those of the page
 	infoInks    = 128    // are used
-	noInks      = 0x8A3C // black
+	whiteInks   = 0x8A3C
 	infoRow     = 4 * infoBytes
 	infoBytes   = 76 // of a plane
 	infoLine    = 12 // rows of a line of text
@@ -91,15 +91,20 @@ func (g *Game) showGreetings() {
 
 // fadeInfoIn sets the text's and the frame's colours, and begins.
 func (g *Game) fadeInfoIn() {
-	const textInk, backInk = infoColours + 3, infoColours + 3*16
-	g.p16(backInk, 0)
-	g.p8(backInk+2, 0x10)
+	const textInk = infoColours + 3
+	g.setInfoGround(infoColours)
 	for i := range uint32(3) {
 		g.p8(textInk+i, 0x3F)
 	}
-	g.p32(fadeFrom, noInks)
+	g.p32(fadeFrom, whiteInks)
 	g.p32(fadeTo, infoColours)
 	g.p8(fadeLeft, fadeFull)
+}
+
+// setInfoGround sets the border's colour to a dark blue.
+func (g *Game) setInfoGround(palette uint32) {
+	const colour = 16
+	copy(g.mem[palette+3*colour:], []byte{0, 0, 0x10})
 }
 
 func (g *Game) untilEscape(frame func()) {
@@ -129,7 +134,7 @@ func (g *Game) fadeInfo() {
 // leaveInfo fades out and goes back to the mode of the menu.
 func (g *Game) leaveInfo() {
 	g.p32(fadeFrom, infoColours)
-	g.p32(fadeTo, noInks)
+	g.p32(fadeTo, whiteInks)
 	g.p8(fadeLeft, fadeFull)
 	for more := true; more; more = int8(g.d8(fadeLeft)) >= 0 {
 		g.askMenuDriver(drvPoll)
@@ -177,15 +182,13 @@ func (g *Game) setInfoMode() {
 		next()
 	}
 	g.menuFrame()
-	g.sendColours(noInks, 3*infoInks)
+	g.sendColours(whiteInks, 3*infoInks)
 	g.askMenuDriver(drvPoll)
 	next()
 	g.p8(textScreen, 0)
 	next()
 	g.menuFrame()
-	for _, r := range [...][2]uint8{{0, 0}, {1, 1}, {2, 0x0F}, {4, 6}, {0, 3}} {
-		g.register(sequencerPort, r[0], r[1])
-	}
+	g.registers(sequencerPort, [][2]uint8{{0, 0}, {1, 1}, {2, 0x0F}, {4, 6}, {0, 3}})
 	g.register(crtcPort, 0x11, 0x0E)
 	for i, v := range [...]uint8{0x5F, 0x4B, 0x4F, 0x9F, 0x53, 0x00, 0x0E, 0x3E, 0x00, 0x41, 0x00, 0x00, 0x00,
 		0x00, 0x00, 0x31, 0xD7, 0x0C, 0xBF, 0x26, 0x00, 0xD6, 0xF8, 0xE3, 0xFF} {
@@ -207,13 +210,9 @@ func (g *Game) setGraphics(mode uint8) {
 func (g *Game) setTextMode() {
 	g.askMenuDriver(drvPoll)
 	g.menuFrame()
-	for _, r := range [...][2]uint8{{0x00, 0x2D}, {0x01, 0x25}, {0x02, 0x27}, {0x03, 0x8F}, {0x04, 0x2A},
-		{0x05, 0x90}, {0x11, 0x2C}, {0x13, 0x17}, {0x17, 0xE3}} {
-		g.register(crtcPort, r[0], r[1])
-	}
-	g.register(sequencerPort, 1, 9)
-	g.register(sequencerPort, 2, 0x0F)
-	g.register(sequencerPort, 4, 6)
+	g.registers(crtcPort, [][2]uint8{{0x00, 0x2D}, {0x01, 0x25}, {0x02, 0x27}, {0x03, 0x8F}, {0x04, 0x2A},
+		{0x05, 0x90}, {0x11, 0x2C}, {0x13, 0x17}, {0x17, 0xE3}})
+	g.registers(sequencerPort, [][2]uint8{{1, 9}, {2, 0x0F}, {4, 6}})
 	g.attribute(0x10, 1)
 	g.setGraphics(0)
 	g.clearVideo(2 * menuRow)

@@ -3,6 +3,8 @@ package port
 // The sound driver has one far entry that takes a function's number, and the
 // CD is asked through MSCDEX. The host answers both.
 
+import "encoding/binary"
+
 // Variables of the program.
 const (
 	driverEntry  = 0x98A0 // a far pointer
@@ -157,21 +159,55 @@ func (g *Game) askCD(request uint32) {
 	c.Int(0x2F)
 }
 
-// setCDVolume does that for both channels (35C09h).
-func (g *Game) setCDVolume(v uint8) {
-	const (
-		pmax, segments = 0x93, 0x13
-		data           = 0x1A // after the request
-	)
-	g.p8(cdControl+data+4, v)
-	g.p8(cdControl+data+2, v)
-	g.p8(cdControl+2, 12) // write
-	g.p16(cdControl+0x12, 9)
+// controlCD asks the CD's driver to read or write some of its settings. The
+// data are behind the request; DOS gives an answer in its copy.
+func (g *Game) controlCD(command uint8, data, size uint16) (answer []byte) {
+	const pmax, segments = 0x93, 0x13
+	g.p8(cdControl+2, command)
+	g.p16(cdControl+0x12, size)
 	g.c.SetAH(segments)
 	g.c.Int(pmax)
+	copied := g.c.Base(g.c.AX())
 	g.p16(cdControl+0x10, g.c.BX())
 	g.p16(cdControl+0x0E, data)
 	g.askCD(cdControl)
+	return g.c.Mem[copied+uint32(data):][:size]
+}
+
+const cdRead, cdWrite = 3, 12
+
+// setCDVolume does that for both channels (35C09h).
+func (g *Game) setCDVolume(v uint8) {
+	const data = 0x1A
+	g.p8(cdControl+data+4, v)
+	g.p8(cdControl+data+2, v)
+	g.controlCD(cdWrite, data, 9)
+}
+
+// lockCD keeps the drive closed (35B7Dh).
+func (g *Game) lockCD(on bool) {
+	const data = 0x23
+	lock := uint8(0)
+	if on {
+		lock = 1
+	}
+	g.p8(cdControl+data+1, lock)
+	g.controlCD(cdWrite, data, 2)
+}
+
+// readTracks asks for the drive, and where its tracks start (35B52h, 35C58h).
+func (g *Game) readTracks() {
+	const disc, track = 0x26, 0x2D // data
+	g.c.SetBX(0)
+	g.c.SetAX(0x1500)
+	g.c.Int(0x2F)
+	g.p16(cdDrive, g.c.CX())
+	answer := g.controlCD(cdRead, disc, 7)
+	for t, last := uint32(answer[1]), uint32(answer[2]); t <= last; t++ {
+		g.p8(cdControl+track+1, uint8(t))
+		answer := g.controlCD(cdRead, track, 7)
+		g.p32(cdTracks+4*t, binary.LittleEndian.Uint32(answer[2:]))
+	}
 }
 
 // cdFrame counts the CD's frames to a place (35E65h).
@@ -294,14 +330,7 @@ func (g *Game) startDriver() {
 	c := g.c
 	c.EDX = name
 	g.service(pmaxFiles, driverName)
-	g.load(name, driverFile)
-	c.SetBX(g.d16(driverFile))
-	c.SetDX(0x409A) // as code
-	c.ECX = 0
-	g.service(pmaxSystem, copySelector)
-	g.p32(driverEntry, 0)
-	g.p16(driverSelector, c.AX())
-	g.driver(drvInit) // the original passes services that the host's needs not
+	g.loadDriver(name, driverFile, driverEntry)
 	g.callback(drvEnded, onJingleEnd)
 
 	for i, name := range []uint32{modules, second} {
@@ -314,6 +343,18 @@ func (g *Game) startDriver() {
 		g.driver(drvLoad)
 	}
 	g.playModule(drvPlay, 1, 0)
+}
+
+// loadDriver loads the driver and puts a far pointer to it at entry.
+func (g *Game) loadDriver(name, file, entry uint32) {
+	g.load(name, file)
+	g.c.SetBX(g.d16(file))
+	g.c.SetDX(0x409A) // as code
+	g.c.ECX = 0
+	g.service(pmaxSystem, copySelector)
+	g.p32(entry, 0)
+	g.p16(entry+4, g.c.AX())
+	g.driverAt(entry, drvInit) // the original passes services that the host's needs not
 }
 
 // Routines that the driver calls.

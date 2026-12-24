@@ -101,9 +101,7 @@ const (
 func (g *Game) menu() uint8 {
 	g.p16(menuData, g.c.DS)
 	g.p8(optionsNew, 0)
-	const infoBlack = noInks + 3*16 // the 17th colour is a dark blue
-	g.p16(infoBlack, 0)
-	g.p8(infoBlack+2, 0x10)
+	g.setInfoGround(whiteInks)
 	g.p8(menuDone, 0)
 	g.p8(fadesOut, 0)
 	g.p8(figureKind, 1)
@@ -421,19 +419,13 @@ func (g *Game) menuKeys() {
 const menuKeysBefore = 0x152E
 
 func (g *Game) takeMenuKeyboard() {
-	const (
-		handler        = 0x340A
-		interruptsMask = 0x21
-	)
+	const handler = 0x340A
 	c := g.c
 	c.SetBL(keyboard)
 	g.service(pmaxSystem, getVector)
 	g.p32(menuKeysBefore, c.EDX)
 	g.p16(keysBeforeOf, c.ES)
 	g.setKeyboard(c.CS, handler)
-	c.SetBL(keyboard)
-	g.service(pmaxSystem, 9)
-	c.Out(interruptsMask, c.In(interruptsMask)&0xFD)
 	g.p8(keysTyped, 0)
 	g.p8(keysTaken, 0)
 }
