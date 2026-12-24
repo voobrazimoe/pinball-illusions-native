@@ -51,6 +51,13 @@ func (v *VGA) text(img *image.Paletted) *image.Paletted {
 	return img
 }
 
+// InsertRow moves the text from row on down by one, and leaves a copy of the
+// row there.
+func (v *VGA) InsertRow(row int) {
+	const pitch = 2 * textColumns
+	copy(v.Text[(row+1)*pitch:], v.Text[row*pitch:(textRows-1)*pitch])
+}
+
 // Print writes over text on the screen and keeps its colors.
 func (v *VGA) Print(row, column int, text string) {
 	for i := range len(text) {

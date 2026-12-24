@@ -220,7 +220,7 @@ const (
 	tablePitch, tableAt = TableWidth / 4, 64 // in lines, below the display
 )
 
-// FullTable draws the whole table, with the display below it, into img like
+// FullTable draws the whole table, with the display above it, into img like
 // Picture.
 func (v *VGA) FullTable(img *image.Paletted) *image.Paletted {
 	size := image.Rect(0, 0, TableWidth, TableLines+DisplayLines)
@@ -229,9 +229,9 @@ func (v *VGA) FullTable(img *image.Paletted) *image.Paletted {
 	}
 	v.palette(img.Palette)
 	for y := range size.Dy() {
-		row := (y + tableAt) * tablePitch
-		if y >= TableLines {
-			row = (y - TableLines) * tablePitch
+		row := y * tablePitch
+		if y >= DisplayLines {
+			row = (y - DisplayLines + tableAt) * tablePitch
 		}
 		line := img.Pix[y*img.Stride:][:TableWidth]
 		for x := range line {
@@ -250,7 +250,13 @@ func (v *VGA) palette(p color.Palette) {
 
 // Picture draws the screen into img, which it allocates or
 // resizes as needed, and returns it.
-func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
+func (v *VGA) Picture(img *image.Paletted) *image.Paletted { return v.picture(img, false) }
+
+// PictureSwapped is Picture with the lower part of a split screen, the tables'
+// display, above the upper part.
+func (v *VGA) PictureSwapped(img *image.Paletted) *image.Paletted { return v.picture(img, true) }
+
+func (v *VGA) picture(img *image.Paletted, swapped bool) *image.Paletted {
 	if v.mode == TextMode {
 		return v.text(img)
 	}
@@ -277,7 +283,15 @@ func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
 	if planar {
 		pan = int(v.attr[0x13] & 7)
 	}
-	for y := range height {
+	lower := 0
+	if swapped {
+		lower = max(height-split/rep-1, 0)
+	}
+	for at := range height {
+		y := at - lower
+		if y < 0 {
+			y += height
+		}
 		row, shift := start+y*pitch, pan
 		if y*rep > split {
 			row = (y - split/rep - 1) * pitch
@@ -285,7 +299,7 @@ func (v *VGA) Picture(img *image.Paletted) *image.Paletted {
 				shift = 0
 			}
 		}
-		line := img.Pix[y*img.Stride:][:width]
+		line := img.Pix[at*img.Stride:][:width]
 		for x := range line {
 			k := x + shift
 			if planar {

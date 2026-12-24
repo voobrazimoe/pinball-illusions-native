@@ -17,6 +17,7 @@ const (
 	tracksKey = "tracks" // cd or mod
 	crtKey    = "crt"    // one of crtNames
 	viewKey   = "view"   // scroll or table
+	matrixKey = "matrix" // bottom or top, of the scrolling view
 )
 
 // crtNames are the hosts' CRT profiles by number, as in the other two ports.
@@ -33,6 +34,7 @@ func (e *Engine) readSettings() error {
 	e.useCD = keys[tracksKey] != "mod" && keys[musicKey] != "mod"
 	e.holdPlunger = keys[plungerKey] == "hold"
 	e.fullTable = keys[viewKey] == "table"
+	e.matrixTop = keys[matrixKey] == "top"
 	for i, name := range crtNames {
 		if keys[crtKey] == name {
 			e.crt = uint32(i)

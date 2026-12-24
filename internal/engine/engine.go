@@ -79,6 +79,7 @@ type Engine struct {
 	crt          uint32
 	crtSupported bool
 	fullTable    bool
+	matrixTop    bool // the display above the scrolling table
 	tallHost     bool
 	notice       overlay.Notice
 	noticeFrame  *image.RGBA
@@ -269,12 +270,14 @@ func (e *Engine) Advance(ns int64, sink func([]byte) error) error {
 func (e *Engine) Next() int64 { return int64(e.due) + 1 }
 
 func (e *Engine) render() {
-	if e.m.Screen() == dos.Options {
-		e.plungerOption()
-	}
-	if (e.fullTable || e.tallHost) && e.m.Screen() == dos.Table && e.m.State() != dos.StateSetup {
+	switch table := e.m.Screen() == dos.Table && e.m.State() != dos.StateSetup; {
+	case e.m.Screen() == dos.Options:
+		e.picture = e.optionsPicture(e.picture)
+	case table && (e.fullTable || e.tallHost):
 		e.picture = e.m.VGA.FullTable(e.picture)
-	} else {
+	case table && e.matrixTop:
+		e.picture = e.m.VGA.PictureSwapped(e.picture)
+	default:
 		e.picture = e.m.VGA.Picture(e.picture)
 	}
 	if e.img == nil || e.img.Rect != e.picture.Rect {

@@ -1,10 +1,6 @@
 package engine
 
-import (
-	"fmt"
-
-	"pinballillusions/internal/dos"
-)
+import "pinballillusions/internal/dos"
 
 // The original launches every ball with the same speed. With plunger=hold in
 // settings.ini the speed grows while the control is held, as in Pinball
@@ -17,13 +13,6 @@ const (
 	// maxForce is the least launching speed that acts like the original's:
 	// the game limits the ball's speed.
 	maxForce = 0x1100
-)
-
-// The options screen gets a line for it where the original's is blank.
-const (
-	optionsRow, optionsLeft, optionsRight = 15, 25, 57
-
-	keyP = 0x19
 )
 
 // spring is SetAction for the plunger.
@@ -121,15 +110,4 @@ func (e *Engine) togglePlunger() {
 		value = "hold"
 	}
 	e.set(plungerKey, value)
-}
-
-// plungerOption writes the plunger's line on the options screen.
-func (e *Engine) plungerOption() {
-	value := "FIXED"
-	if e.holdPlunger {
-		value = "HOLD"
-	}
-	const width = optionsRight - optionsLeft
-	line := fmt.Sprintf("%-*s%s", width-len(value), "PLUNGER (PRESS P)", value)
-	e.m.VGA.Print(optionsRow, optionsLeft, line)
 }

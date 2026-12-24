@@ -83,6 +83,10 @@ The mouse pulls the plunger back and lets it go forward or with its button.
 The whole table needs no drawing of its own: in every video mode the original
 keeps it in the video memory, with the display above it.
 
+The whole table has the display on top. The scrolling view has it at the
+bottom, as the original, or on top: M on the options screen, `matrix=top` in
+`settings.ini`, the same setting as in Pinball Fantasies.
+
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.
 
