@@ -53,7 +53,7 @@ func (e *Engine) Key(code uint8) {
 	table := e.m.Table()
 	switch {
 	case code == keyF10:
-		if m := e.State().Mode; m != modePlaying && m != modeOptions {
+		if m := e.State().Mode; m < modePlaying && m != modeOptions {
 			e.failed = e.launch(Start{Options: true}, e.now)
 		}
 	default:

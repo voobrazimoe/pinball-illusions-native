@@ -58,8 +58,16 @@ func TestMenu(t *testing.T) {
 		t.Fatalf("mode %d in the intro", m)
 	}
 	press(keySpace)
+	for range 200 {
+		if run(5); e.m.Screen() == dos.Menu {
+			break
+		}
+	}
+	if s := e.State(); e.m.Screen() != dos.Menu || s.Mode != modeStartup {
+		t.Fatalf("mode %d for the credits", s.Mode)
+	}
+	press(keySpace)
 	until(modeSelector)
-	press(keySpace) // the credits
 	run(300)
 	for range 200 { // the picture between its white edges must not jump
 		run(1)

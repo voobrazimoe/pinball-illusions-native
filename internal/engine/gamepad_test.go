@@ -65,8 +65,9 @@ func TestGamepad(t *testing.T) {
 	}
 	run(60)
 	press(gamepad.A)
+	until("credits", func() bool { return e.m.Screen() == dos.Menu })
+	press(gamepad.A)
 	until("menu", mode(modeSelector))
-	press(gamepad.A) // the credits
 	run(500)
 	press(gamepad.Down)
 	press(gamepad.A)
@@ -92,9 +93,9 @@ func TestGamepad(t *testing.T) {
 	event(padButton, gamepad.X, 0)
 	until("launch", state(dos.StatePlay))
 	press(gamepad.Start)
-	until("pause", e.m.Paused)
+	until("pause", mode(modePaused))
 	press(gamepad.B)
-	until("question", e.m.Asking)
+	until("question", mode(modeQuestion))
 	press(gamepad.B)
 	until("pause again", func() bool { return e.m.Paused() && !e.m.Asking() })
 	press(gamepad.Start)

@@ -108,7 +108,9 @@ func TestMenuMusic(t *testing.T) {
 				}
 				l.run(60)
 				l.press(keySpace)
-				l.until(modeSelector)
+				for n := 0; l.e.m.Screen() != dos.Menu && n < 1000; n++ {
+					l.run(1)
+				}
 				menu("first")
 				l.press(keySpace) // the credits
 				l.run(500)

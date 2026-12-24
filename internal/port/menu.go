@@ -349,6 +349,9 @@ func (g *Game) turnMenu() {
 	g.p32(pageShown, g.d32(pages+4*uint32(g.d8(tableCursor))))
 }
 
+// Choosing tells whether the menu shows the tables, not the title or credits.
+func (g *Game) Choosing() bool { return g.d8(inMenu) == 1 }
+
 // takeKey gives the next key that was typed, or 0.
 func (g *Game) takeKey() uint8 {
 	taken := g.d8(keysTaken)

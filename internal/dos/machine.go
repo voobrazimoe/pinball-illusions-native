@@ -387,6 +387,9 @@ func (m *Machine) Waiting() bool {
 func (m *Machine) Paused() bool { return m.game != nil && m.game.Paused }
 func (m *Machine) Asking() bool { return m.game != nil && m.game.Asking }
 
+// Choosing tells whether the menu shows the tables, not the title or credits.
+func (m *Machine) Choosing() bool { return m.game == nil || m.game.Choosing() }
+
 // Joining tells whether a table waits for a game to start, or for the first
 // ball's launch, when more players can still join.
 func (m *Machine) Joining() bool {

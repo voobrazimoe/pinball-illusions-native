@@ -31,6 +31,9 @@ const (
 	modeOptions  = 3
 	modeAttract  = 4
 	modePlaying  = 5
+	modePaused   = 6
+	modeQuestion = 7 // whether to leave
+	modeName     = 9 // a high score's name is typed
 	modeQuit     = 11
 )
 
@@ -325,13 +328,21 @@ func (e *Engine) State() hostabi.State {
 	case dos.Options:
 		s.Mode = modeOptions
 	case dos.Menu:
-		s.Mode = modeSelector
+		if e.m.Choosing() { // else the title and the credits
+			s.Mode = modeSelector
+		}
 	case dos.Table:
 		s.Table = uint32(e.m.Table() - 1)
-		switch e.m.State() {
-		case dos.StateSetup:
-		case dos.StateAttract:
+		switch state := e.m.State(); {
+		case state == dos.StateSetup:
+		case e.m.Asking():
+			s.Mode = modeQuestion
+		case e.m.Paused():
+			s.Mode = modePaused
+		case state == dos.StateAttract:
 			s.Mode = modeAttract
+		case state == dos.StateName:
+			s.Mode = modeName
 		default:
 			s.Mode = modePlaying
 		}
