@@ -32,7 +32,7 @@ In the menu:
 |---|---|
 | `F1`–`F4` | Select a table |
 | `Up` / `Down` | Move between the tables |
-| `Right` / `Left` | Choose the table's information or the game |
+| Right / left flipper key | Choose the table's information or the game |
 | `Enter`, `Space` | Go there |
 | `F10` | Options |
 | `Esc` | Quit |
