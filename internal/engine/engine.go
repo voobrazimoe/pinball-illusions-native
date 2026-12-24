@@ -162,7 +162,7 @@ func (e *Engine) launch(from Start, ns int64) error {
 	audio.Mode = e.music
 	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
-	m.OnFrame = func(*dos.Machine) bool {
+	m.OnDrawn = func(*dos.Machine) bool {
 		done <- nil
 		return <-run
 	}

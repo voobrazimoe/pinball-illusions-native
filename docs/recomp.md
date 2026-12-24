@@ -44,6 +44,12 @@ saves it with `-wav FILE`.
 
 ## Playing it
 
+The program draws the balls and flippers right after it has waited for the
+retrace, and only then works out the next frame. The app therefore takes its
+picture after that drawing (`OnDrawn`), where a monitor would, and not when the
+wait begins (`OnFrame`, for the check above): keys are then in the very next
+picture. `TestLatency` watches over it.
+
 `cmd/pinballillusions` is the game in a window on Windows and Linux, on the
 desktop host shared with Pinball Fantasies and Pinball Dreams (the `trilogy`
 Go module). It is a development build.
@@ -86,7 +92,8 @@ On macOS, with a GOG installer:
     python3 tools/pmax.py game/ILLUSION.EXE game
     tools/build_macos.sh game
 
-The app looks for the folder `game` beside itself, then asks. 
+The app looks for the folder `game` beside itself, then asks.
+
     PI_GAME_DIR=$PWD/game go test -tags recomp ./internal/engine
 
 starts a game on every table through the host's interface. With

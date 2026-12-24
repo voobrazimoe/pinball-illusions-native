@@ -30,6 +30,7 @@ MODULES = ['T001', 'T002', 'T003', 'T004']
 
 # Where the host takes over: marks, and marks that may jump to a target.
 HOOKS = {0x298BC: None,   # the wait for the next frame
+         0x298EE: None,   # the balls, flippers and lamps are drawn after it
          0x6E26: None,    # the intro's wait for the retrace
          0x25C6: None,    # in the menu's wait for the next frame
          0x9DC7: None,    # the music's part of a frame

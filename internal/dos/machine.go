@@ -33,6 +33,7 @@ const (
 	intro     = 0x335 // the call of the intro, before that of the table menu
 	tableLeft = 0x34F // after the call that plays a table
 	frameWait = 0x298BC
+	drawn     = 0x298EE // after it: balls, flippers and lamps are drawn
 	retrace   = 0x6E26  // the intro's wait for it
 	menuWait  = 0x25C6  // in the menu's wait for the frame callback
 	launch    = 0x2F354 // subtracts LaunchSpeed from the ball's speed at EDI+10h
@@ -103,6 +104,12 @@ type Machine struct {
 	Frame int
 	// OnFrame runs at the end of every game frame; false ends the run.
 	OnFrame func(*Machine) bool
+	// OnDrawn is the same, but once the program has drawn, right after the
+	// retrace, what it worked out in the frame: what a monitor shows next.
+	// Input that comes here is in the next picture; with OnFrame it is in the
+	// one after that.
+	OnDrawn func(*Machine) bool
+	undrawn bool
 	// Args is the command line: " /O" shows the options before the intro,
 	// " /R" sets all of them back and clears the high scores.
 	Args string
@@ -243,15 +250,34 @@ func (m *Machine) hook(addr uint32) bool {
 		}
 	case frameWait:
 		for c.Mem[Base+frameDone] != 0xFF {
-			m.endFrame()
+			m.showDrawn()
+			m.nextFrame()
+			m.undrawn = true
 		}
+	case drawn:
+		m.showDrawn()
 	}
 	return false
 }
 
-// endFrame ends the frame and runs the two callbacks that the sound driver's
-// timer runs once per video frame.
+// endFrame ends a frame of the intro or the menu.
 func (m *Machine) endFrame() {
+	m.nextFrame()
+	m.undrawn = true
+	m.showDrawn()
+}
+
+// showDrawn calls OnDrawn if the frame's picture has not been shown.
+func (m *Machine) showDrawn() {
+	if m.undrawn && m.OnDrawn != nil && !m.OnDrawn(m) {
+		panic(exit{ErrStopped})
+	}
+	m.undrawn = false
+}
+
+// nextFrame ends the frame and runs the two callbacks that the sound driver's
+// timer runs once per video frame.
+func (m *Machine) nextFrame() {
 	if m.OnFrame != nil && !m.OnFrame(m) {
 		panic(exit{ErrStopped})
 	}
