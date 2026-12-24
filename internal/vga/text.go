@@ -51,22 +51,6 @@ func (v *VGA) text(img *image.Paletted) *image.Paletted {
 	return img
 }
 
-// InsertRow moves the text from row on down by one, and leaves a copy of the
-// row there.
-func (v *VGA) InsertRow(row int) {
-	const pitch = 2 * textColumns
-	copy(v.Text[(row+1)*pitch:], v.Text[row*pitch:(textRows-1)*pitch])
-}
-
-// Print writes over text on the screen, in the color that is where it starts.
-func (v *VGA) Print(row, column int, text string) {
-	at := v.Text[2*(row*textColumns+column):]
-	color := at[1]
-	for i := range len(text) {
-		at[2*i], at[2*i+1] = text[i], color
-	}
-}
-
 // lines are the box characters from B3h on: the number of strokes up, down,
 // left and right.
 var lines = [...][4]uint8{

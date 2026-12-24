@@ -49,7 +49,6 @@ func (e *Engine) Key(code uint8) {
 	switch {
 	case code == keyTab && table != 0:
 		e.failed = e.launch(Start{Table: table%TableCount + 1}, e.now)
-	case e.m.Screen() == dos.Options && e.optionsKey(code):
 	case code == keyF10:
 		if m := e.State().Mode; m != modePlaying && m != modeOptions {
 			e.failed = e.launch(Start{Options: true}, e.now)

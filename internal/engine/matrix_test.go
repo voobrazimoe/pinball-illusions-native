@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
+
 	"pinballillusions/build/gen"
 	"pinballillusions/internal/dos"
 	"pinballillusions/internal/vga"
@@ -50,10 +52,30 @@ func TestMatrix(t *testing.T) {
 	}
 	run(20)
 	shot("options_bottom")
-	e.Key(keyM)
-	if run(5); !e.matrixTop {
-		t.Fatal("M does not move the display")
+	press := func(keys ...uint8) {
+		for _, k := range keys {
+			e.Key(k)
+			run(12)
+		}
 	}
+	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
+	if !e.matrixTop {
+		t.Fatal("the options do not move the display")
+	}
+	press(cursorDown, keyEnter, cursorDown, keyEnter)
+	shot("options_changed")
+	if !e.fullTable || e.music == music.All {
+		t.Fatal("the options do not change the view and the music")
+	}
+	press(cursorUp, keyEnter, keyEsc) // takes them back
+	if e.matrixTop || e.fullTable || e.music != music.All {
+		t.Fatal("Esc does not take the settings back")
+	}
+	if err := e.launch(Start{Options: true}, e.now); err != nil {
+		t.Fatal(err)
+	}
+	run(20)
+	press(cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, cursorDown, keyEnter)
 	shot("options_top")
 	for resolution := range byte(4) {
 		record := make([]byte, dos.RecordSize)

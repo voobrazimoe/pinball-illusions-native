@@ -1,57 +1,33 @@
 package engine
 
 import (
-	"bytes"
-	"fmt"
-	"image"
+	"strings"
+
+	"pinballillusions/internal/port"
 )
 
-// The options screen gets lines for settings of the port. The original's
-// cursor does not go there; each has a key. The first one goes where the
-// original's screen is blank, any others below it.
-const optionsRow, optionsLeft, optionsRight = 15, 25, 57
-
-// optionsKey does what a key does on the options screen, if it is one of ours.
-func (e *Engine) optionsKey(code uint8) bool {
-	switch code {
-	case keyM:
-		e.toggleMatrix()
-	default:
-		return false
-	}
-	return true
-}
-
-func (e *Engine) toggleMatrix() {
-	e.matrixTop = !e.matrixTop
-	value := "bottom"
-	if e.matrixTop {
-		value = "top"
-	}
-	e.set(matrixKey, value)
-}
-
-// optionsPicture draws the options screen with our lines.
-func (e *Engine) optionsPicture(img *image.Paletted) *image.Paletted {
-	pick := func(on bool, yes, no string) string {
-		if on {
-			return yes
+// optionRows are the port's settings on the options screen. Each can change
+// elsewhere with a key too, but for the place of the display.
+func (e *Engine) optionRows() []port.Setting {
+	pick := func(on *bool, yes, no string) func() string {
+		return func() string {
+			if *on {
+				return yes
+			}
+			return no
 		}
-		return no
 	}
-	lines := [][2]string{
-		{"MATRIX (PRESS M)", pick(e.matrixTop, "TOP", "BOTTOM")},
+	rows := []port.Setting{
+		{Name: "MATRIX", Value: pick(&e.matrixTop, "TOP", "BOTTOM"), Next: e.nextMatrix},
+		{Name: "VIEW", Value: pick(&e.fullTable, "WHOLE TABLE", "SCROLLING TABLE"), Next: e.nextView},
+		{Name: "MUSIC", Value: func() string { return e.music.Notice() }, Next: e.nextMusic},
 	}
-	v := e.m.VGA
-	text := v.Text
-	defer func() { v.Text = text }()
-	v.Text = bytes.Clone(text)
-	for range len(lines) - 1 {
-		v.InsertRow(optionsRow)
+	if e.audio.HasCD() {
+		rows = append(rows, port.Setting{Name: "TRACKS", Value: pick(&e.useCD, "CD", "MODULES"), Next: e.nextTracks})
 	}
-	for i, l := range lines {
-		const width = optionsRight - optionsLeft
-		v.Print(optionsRow+i, optionsLeft, fmt.Sprintf("%-*s%s", width-len(l[1]), l[0], l[1]))
+	if e.crtSupported {
+		rows = append(rows, port.Setting{Name: "CRT", Next: e.nextCRT,
+			Value: func() string { return strings.ToUpper(crtNames[e.crt]) }})
 	}
-	return v.Picture(img)
+	return rows
 }

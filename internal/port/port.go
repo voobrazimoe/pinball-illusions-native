@@ -20,6 +20,9 @@ type Game struct {
 
 	ballDots [4][]dot   // the pictures of the tables' balls
 	pages    []menuPage // of the menu, while it runs
+
+	// Settings, if set, gives those that the host adds to the options.
+	Settings func() []Setting
 }
 
 // Install puts the routines of this package in place of their translations.
@@ -54,6 +57,7 @@ type Routine struct {
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
 	list := []Routine{
+		{Addr: 0x32F39, Name: "start", Run: func() { g.c.CF = !g.start() }, Waits: true},
 		{Addr: 0x0757D, Name: "intro", Run: g.playIntro, Waits: true},
 		{Addr: 0x07182, Name: "silentMenu", Run: g.silentMenu},
 		{Addr: 0x04CFB, Name: "menu", Run: func() { g.c.SetAL(g.menu()) }, Waits: true},

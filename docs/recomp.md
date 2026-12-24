@@ -65,7 +65,9 @@ states and frees all of it; `screen` has the video modes, the table's picture
 and fading, and `flippers` makes the flippers' pictures and shapes. `menu` is
 the credits and the choice of a table, with its background in `pattern`, its
 text in `pages` and the information about the tables in `info`. `intro` is
-the intro. Still translated are the options and what starts the program.
+the intro, and `options` the options screen, with the lines that the host adds.
+Still translated is what calls these in turn when the program starts. The
+original's setup of the sound card is left out.
 
 The table's data says what counts when; the code only runs it. The pictures of
 the balls are code in the original, one instruction for each pixel;
@@ -78,6 +80,7 @@ The game runs these by default, and the translation alone with
 `PI_PORT=translated`; `pirecomp` always runs the translation. The tests need
 `PI_GAME_DIR`, the unpacked game:
 
+- `TestOptions` changes options and leaves the screen in each way.
 - `TestIntro` watches the intro to its end, and skips it at two places.
 - `TestMenu` uses all keys of the menu, looks at each table's information and
   at the hidden greetings; `TestCredits` waits for all figures and colours.
@@ -150,8 +153,12 @@ The whole table needs no drawing of its own: in every video mode the original
 keeps it in the video memory, with the display above it.
 
 The whole table has the display on top. The scrolling view has it at the
-bottom, as the original, or on top: M on the options screen, `matrix=top` in
+bottom, as the original, or on top: MATRIX on the options screen, `matrix=top` in
 `settings.ini`, the same setting as in Pinball Fantasies.
+
+The options screen also has VIEW, MUSIC, TRACKS (with a CD) and CRT (where the
+host can draw it), which the keys above change as well. They work at once;
+leaving without saving takes them back.
 
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.

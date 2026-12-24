@@ -68,14 +68,10 @@ func (e *Engine) hostKey(code uint8) bool {
 	}
 	switch {
 	case code == keyM:
-		e.music = e.music.Next()
-		e.audio.Mode = e.music
+		e.nextMusic()
 		e.notice.Show(e.music.Notice(), e.now)
-		e.set(musicKey, e.music.String())
-		e.set(tracksKey, tracksName(e.useCD))
 	case code == keyF9:
-		e.useCD = !e.useCD
-		e.audio.SetCD(e.useCD)
+		e.nextTracks()
 		switch {
 		case !e.useCD:
 			e.notice.Show("MOD MUSIC", e.now)
@@ -84,25 +80,61 @@ func (e *Engine) hostKey(code uint8) bool {
 		default:
 			e.notice.Show("NO CD TRACKS", e.now)
 		}
-		e.set(musicKey, e.music.String())
-		e.set(tracksKey, tracksName(e.useCD))
 	case code == keyS && e.crtSupported:
-		e.crt = (e.crt + 1) % uint32(len(crtNames))
+		e.nextCRT()
 		e.notice.Show("CRT "+crtNames[e.crt], e.now)
-		e.set(crtKey, crtNames[e.crt])
 	case code == keyV && screen == dos.Table:
-		e.fullTable = !e.fullTable
-		name, text := "scroll", "SCROLLING"
+		e.nextView()
+		text := "SCROLLING"
 		if e.fullTable {
-			name, text = "table", "FULL TABLE"
+			text = "FULL TABLE"
 		}
 		e.notice.Show(text, e.now)
-		e.set(viewKey, name)
 		e.render()
 	default:
 		return false
 	}
 	return true
+}
+
+func (e *Engine) nextMusic() {
+	e.music = e.music.Next()
+	e.audio.Mode = e.music
+	e.saveMusic()
+}
+
+func (e *Engine) nextTracks() {
+	e.useCD = !e.useCD
+	e.audio.SetCD(e.useCD)
+	e.saveMusic()
+}
+
+func (e *Engine) saveMusic() {
+	e.set(musicKey, e.music.String())
+	e.set(tracksKey, tracksName(e.useCD))
+}
+
+func (e *Engine) nextCRT() {
+	e.crt = (e.crt + 1) % uint32(len(crtNames))
+	e.set(crtKey, crtNames[e.crt])
+}
+
+func (e *Engine) nextView() {
+	e.fullTable = !e.fullTable
+	name := "scroll"
+	if e.fullTable {
+		name = "table"
+	}
+	e.set(viewKey, name)
+}
+
+func (e *Engine) nextMatrix() {
+	e.matrixTop = !e.matrixTop
+	place := "bottom"
+	if e.matrixTop {
+		place = "top"
+	}
+	e.set(matrixKey, place)
 }
 
 func tracksName(cd bool) string {

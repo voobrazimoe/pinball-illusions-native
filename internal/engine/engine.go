@@ -156,6 +156,7 @@ func (e *Engine) launch(from Start, ns int64) error {
 	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
 	audio.Mode = e.music
+	m.AddSettings(e.optionRows)
 	run, done := make(chan bool), make(chan error)
 	e.run, e.done = run, done
 	m.OnDrawn = func(*dos.Machine) bool {
@@ -265,8 +266,6 @@ func (e *Engine) Next() int64 { return int64(e.due) + 1 }
 
 func (e *Engine) render() {
 	switch table := e.m.Screen() == dos.Table; {
-	case e.m.Screen() == dos.Options:
-		e.picture = e.optionsPicture(e.picture)
 	case table && (e.fullTable || e.tallHost):
 		e.picture = e.m.VGA.FullTable(e.picture)
 	case table && e.matrixTop:

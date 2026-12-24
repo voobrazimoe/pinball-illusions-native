@@ -121,6 +121,7 @@ type Machine struct {
 	SkipIntro bool
 
 	prog      Program
+	game      *port.Game // nil for the translation alone
 	dir       string
 	table     int
 	heap      uint32
@@ -185,9 +186,16 @@ func Load(dir string, prog Program, table int) (*Machine, error) {
 	c.Funcs = map[uint32]func(){}
 	prog.Bind(c)
 	if prog.Ported {
-		port.Install(c, Base)
+		m.game = port.Install(c, Base)
 	}
 	return m, nil
+}
+
+// AddSettings has the options screen show the host's settings too.
+func (m *Machine) AddSettings(rows func() []port.Setting) {
+	if m.game != nil {
+		m.game.Settings = rows
+	}
 }
 
 // Run runs the program until OnFrame or the program ends it.

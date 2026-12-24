@@ -85,7 +85,10 @@ func TestMenu(t *testing.T) {
 	press(keyEnter)                                       // five balls
 	press(cursorDown, cursorDown, cursorDown, cursorDown) // the resolution
 	press(cursorDown, keyEnter, keyEnter, keyEnter)       // 320x240
-	press(cursorDown, cursorDown, keyEnter)               // save
+	for range 8 {
+		press(cursorDown) // to the last line
+	}
+	press(keyEnter) // save
 	until(modeSelector)
 	press(keyF10)
 	until(modeOptions)

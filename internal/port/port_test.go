@@ -29,6 +29,8 @@ var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x
 	// the intro
 	{0x01550, 0x01554}, {0x0618D, 0x061D9}, {0x35EDC, 0x35F1B}, {0x0634E, 0x06352}, {0x06354, 0x06356}, {0x0635E, 0x06360}, {0x06380, 0x0698A}, {0x08118, 0x08134},
 	{0x0813C, 0x08A3C}, {0x08D3C, 0x0903D},
+	// the options
+	{0x30D80, 0x30DC0}, {0x331BC, 0x331C6},
 	// loading
 	{0x0933E, 0x0933F}, {0x0911E, 0x0911F}, {0x098FE, 0x09944}, {0x0A320, 0x0A322}, {0x0A113, 0x0A117}, {0x0A2BB, 0x0A2C7}, {0x0A322, 0x0A323},
 	{0x0A72B, 0x0AA2B}, {0x0B5B2, 0x0B5B6}, {0x0B721, 0x0B725}, {0x0B735, 0x0B743},
@@ -452,8 +454,35 @@ func TestIntro(t *testing.T) {
 	}
 }
 
-// withIntro is no table: the run begins with the intro, and not with the menu.
-const withIntro = -1
+// These are no tables: the run begins with the intro, or with the options and
+// then the menu.
+const (
+	withIntro   = -1
+	withOptions = -2
+)
+
+// TestOptions changes options, and leaves in each way.
+func TestOptions(t *testing.T) {
+	const up, down, enter, space, escape = 0x48, 0x50, 0x1C, 0x39, 0x01
+	change := []uint8{up, enter, down, enter, enter, enter, enter, enter, enter, down, space, down, enter, enter,
+		0x1E, down, enter, down, enter}
+	for name, keys := range map[string][]uint8{
+		"save":      append(change[:len(change):len(change)], down, down, down, enter, space),
+		"unchanged": {down, down, down, down, down, down, down, enter},
+		"leave":     append(change[:len(change):len(change)], enter, enter, enter, down, enter),
+		// ends the program
+		"escape": append(change[:len(change):len(change)], escape),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sameRun(t, withOptions, []byte{0, 0, 0, 0, 0, 0}, 600, func(m *dos.Machine, r *rand.Rand) {
+				if i := m.Frame / 7; m.Frame%7 == 0 && i < len(keys) {
+					m.Key(keys[i], true)
+				}
+			})
+		})
+	}
+}
 
 // sameRun does it for one table, or from the menu on.
 func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos.Machine, *rand.Rand)) {
@@ -466,12 +495,15 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 	game := func(ported bool, each func(f frame, mem []byte) bool) error {
 		m := machine(t, max(table, 0))
 		m.Record, m.SkipIntro = options, table != withIntro
+		if table == withOptions {
+			m.Args = " /O"
+		}
 		if ported {
 			port.Install(m.C, dos.Base)
 		}
 		r := rand.New(rand.NewPCG(3, uint64(table)))
 		mem := make([]byte, len(m.Heap()))
-		moved := false // the menu frees memory in another order: a table after it is elsewhere
+		moved := table == withOptions // the menu frees memory in another order: a table after it is elsewhere
 		var screen *image.Paletted
 		m.OnFrame = func(m *dos.Machine) bool {
 			play(m, r)
@@ -484,11 +516,12 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 			}
 			var h maphash.Hash
 			h.SetSeed(seed)
+			h.Write(m.C.Mem[dos.Base+0x9D:][:dos.RecordSize])
 			for i := range m.VGA.Planes {
 				h.Write(m.VGA.Planes[i][:])
 			}
 			h.Write(m.VGA.DAC[:])
-			if m.Frame%7 == 0 { // what the card makes of it
+			if m.Frame%7 == 0 || table == withOptions { // what the card makes of it
 				screen = m.VGA.Picture(screen)
 				h.Write(screen.Pix)
 				maphash.WriteComparable(&h, screen.Rect)
@@ -546,7 +579,7 @@ func sameRun(t *testing.T, table int, options []byte, frames int, play func(*dos
 		states[f.state]++
 		return true
 	})
-	if !errors.Is(err, dos.ErrStopped) && !errors.Is(err, dos.ErrQuit) {
+	if !errors.Is(err, dos.ErrStopped) && !errors.Is(err, dos.ErrQuit) && table != withOptions {
 		t.Fatal(err)
 	}
 }
