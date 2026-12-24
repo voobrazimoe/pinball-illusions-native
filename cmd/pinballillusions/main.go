@@ -105,6 +105,7 @@ func run() error {
 	}
 	desktop.Title = "Pinball Illusions"
 	desktop.TabKey = 0x0F // for the menu's hidden greetings
+	desktop.SideArrows = true // for the menu
 	desktop.LogicalSize = engine.Shape
 	o := desktop.Options{Clock: clock, Duration: *duration}
 	load, save := settings.LoadFullscreen, settings.SaveFullscreen
