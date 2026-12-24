@@ -89,6 +89,9 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           sudo chown "$USER" /dev/kvm
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name pi --package "$IMAGE" --device pixel_6
+          # a runner may not have the 7 GB that this device asks for
+          sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/pi.avd/config.ini"
+          echo disk.dataPartition.size=2G >> "$ANDROID_AVD_HOME/pi.avd/config.ini"
           nohup env QEMU_AUDIO_DRV=none "$ANDROID_HOME/emulator/emulator" -avd pi -no-window -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 180 adb wait-for-device
           timeout 240 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ] && adb shell pm path android && adb shell wm size; do sleep 2; done'
