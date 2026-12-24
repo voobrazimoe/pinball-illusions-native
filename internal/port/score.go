@@ -92,22 +92,18 @@ func (g *Game) showAny(script uint32) {
 	}
 }
 
-// effect plays or starts what the record at a is about (3007Ah).
+// effect plays or starts what the record at a is about, if anything (3007Ah).
 func (g *Game) effect(a uint32) {
+	if a == 0 {
+		return
+	}
 	switch g.d8(a) & 7 {
 	case 2:
 		g.sound(a)
 	case 4:
-		g.p32(regA0, a)
-		g.original(0x2F85C)
+		g.music(a)
 	case 5:
 		g.p32(regA0, a)
 		g.original(0x9F88)
-	}
-}
-
-func (g *Game) effectAny(a uint32) {
-	if a != 0 {
-		g.effect(a)
 	}
 }

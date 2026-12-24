@@ -110,6 +110,43 @@ func (r *rules) counter(c uint32) {
 	}
 }
 
+// collect finds everything that the zones and triggers lead to, and returns
+// each of these with its layer.
+func (r *rules) collect(v uint32) (zones, triggers []uint32) {
+	for _, layer := range []uint32{0x28A6, 0x28BE} { // as in a ball's record from 50h on
+		for z := r.d32(v + layer + 0x14); int16(r.d16(z)) >= 0; z += 14 {
+			zones = append(zones, layer, z)
+			rec := r.d32(z + 10)
+			switch r.d16(z + 8) {
+			case 0, 1:
+				r.script(r.d32(rec + 6))
+			case 4:
+				r.script(r.d32(rec + 0x14))
+			}
+		}
+		list := r.d32(v + layer + 0x10)
+		for p := list; p < list+4*0xA0; p += 4 {
+			tr := r.d32(p)
+			if tr == 0 {
+				continue
+			}
+			switch r.d16(tr) {
+			case 0:
+				r.script(r.d32(tr + 0x10))
+				r.script(r.d32(r.d32(tr+0xC) + 0x1A))
+			case 2:
+				r.goal(r.d32(tr + 2))
+			case 1:
+				r.script(r.d32(r.d32(tr+0x22) + 0x16))
+			default: // one on table 3, which the original could not run
+				continue
+			}
+			triggers = append(triggers, layer, (p-list)/4)
+		}
+	}
+	return zones, triggers
+}
+
 // TestRules checks each command and each goal of the tables, and all zones and
 // surfaces, with random players, counts and goals that are open or done.
 func TestRules(t *testing.T) {
@@ -130,38 +167,7 @@ func TestRules(t *testing.T) {
 			r := &rules{mem: k.mem, seen: map[uint32]bool{}}
 			v := r.d32(0x14)
 			b := r.d32(v + 0x1046)
-			var zones, triggers []uint32
-			for _, layer := range []uint32{0x28A6, 0x28BE} { // as in a ball's record from 50h on
-				for z := r.d32(v + layer + 0x14); int16(r.d16(z)) >= 0; z += 14 {
-					zones = append(zones, layer, z)
-					rec := r.d32(z + 10)
-					switch r.d16(z + 8) {
-					case 0, 1:
-						r.script(r.d32(rec + 6))
-					case 4:
-						r.script(r.d32(rec + 0x14))
-					}
-				}
-				list := r.d32(v + layer + 0x10)
-				for p := list; p < list+4*0xA0; p += 4 {
-					tr := r.d32(p)
-					if tr == 0 {
-						continue
-					}
-					switch r.d16(tr) {
-					case 0:
-						r.script(r.d32(tr + 0x10))
-						r.script(r.d32(r.d32(tr+0xC) + 0x1A))
-					case 2:
-						r.goal(r.d32(tr + 2))
-					case 1:
-						r.script(r.d32(r.d32(tr+0x22) + 0x16))
-					default: // one on table 3, which the original could not run
-						continue
-					}
-					triggers = append(triggers, layer, (p-list)/4)
-				}
-			}
+			zones, triggers := r.collect(v)
 			t.Logf("%d scripts, %d commands, %d goals, %d counters, %d zones, %d triggers",
 				len(r.scripts), len(r.at), len(r.goals), len(r.steps), len(zones)/2, len(triggers)/2)
 			cpu, start := *m.C, bytes.Clone(k.mem)

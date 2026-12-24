@@ -44,7 +44,7 @@ type Routine struct {
 // Routines lists all of them.
 func (g *Game) Routines() []Routine {
 	of := func(f func(ball)) func() { return func() { f(ball{g, g.d32(regBall)}) } }
-	return []Routine{
+	list := []Routine{
 		{Addr: 0x1023E, Name: "moveBalls", Run: g.moveBalls},
 		{Addr: 0x104A5, Name: "flipperSounds", Run: g.flipperSounds},
 		{Addr: 0x10540, Name: "touch", Run: of(func(b ball) { g.c.SF = !g.touch(b) }),
@@ -79,6 +79,8 @@ func (g *Game) Routines() []Routine {
 		{Addr: 0x3007A, Name: "effect", Run: func() { g.effect(g.d32(regA0)) }},
 		{Addr: 0x29A5A, Name: "toPlunger", Run: func() { g.toPlunger(ball{g, g.d32(0x10)}) }},
 	}
+	list = append(list, g.textRoutines()...)
+	return append(list, g.displayRoutines()...)
 }
 
 // The 68000's registers, which the original keeps in memory.

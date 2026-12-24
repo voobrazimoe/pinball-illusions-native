@@ -60,9 +60,6 @@ const (
 	resetBall   = 0x294A // and for each ball
 	videoNext   = 0x2A75
 	timeShown   = 0x2A78
-	textColumn  = 0x2A84 // where the attract mode's text begins
-	textStep    = 0x2A88
-	textLine    = 0x2A8A
 )
 
 // Variables of the program.
@@ -124,15 +121,6 @@ const (
 	drawTargets  = 0x30784
 	drawRest     = 0x14C45
 	restFlippers = 0x1048B
-	runDisplay   = 0x2F35C
-	runEffects   = 0x27A0E
-	drawScore    = 0x2758B
-	clearDisplay = 0x2FBA8
-	printText    = 0x27783
-	setNumber    = 0x30368
-	bigNumber    = 0x275E4
-	smallNumber  = 0x275D7
-	playMusic    = 0x2F85C
 	silence      = 0x28388
 	unsilence    = 0x283A3
 	stopTrack    = 0x9C6C
@@ -148,30 +136,6 @@ func (g *Game) run(routines ...uint32) {
 	for _, r := range routines {
 		g.original(r)
 	}
-}
-
-func (g *Game) print(text uint32) { g.p32(regA0, text); g.original(printText) }
-func (g *Game) music(record uint32) {
-	g.p32(regA0, record)
-	g.original(playMusic)
-}
-
-// number puts one into a text.
-func (g *Game) number(text uint32, n uint16) {
-	g.p32(regA0, text)
-	g.p16(regD0, n)
-	g.original(setNumber)
-}
-
-// score draws the score at a large or small.
-func (g *Game) score(routine, a uint32, x, y, font, align uint16) {
-	const regD3, regD4, regD5 = 0x2C, 0x30, 0x34
-	g.p32(regA0, a)
-	g.p16(regD3, x)
-	g.p16(regD4, y)
-	g.p16(regD5, font)
-	g.p16(regD6, align)
-	g.original(routine)
 }
 
 func (g *Game) setState(s uint16) { g.p16(g.vars()+gameState, s) }
@@ -252,7 +216,7 @@ func (g *Game) serve() {
 		g.moveBalls()
 		g.zones()
 		g.launch()
-		g.run(clearDisplay)
+		g.clearDisplay()
 		if g.d8(v+canJoin) == 0 {
 			g.number(numberOne, g.d16(v+playerBit)+1)
 			g.print(textOne)
@@ -262,15 +226,15 @@ func (g *Game) serve() {
 		}
 		g.number(numberBall, g.d16(v+ballsUsed)+1)
 		g.print(textBall)
-		g.run(drawScore)
+		g.writeScore()
 		g.blinkAll()
 		g.join()
 		if g.pressed(keyEscape) {
 			g.p8(v+attractNow, 1)
 			g.setState(stateAttract)
-			g.p16(v+textStep, 1)
-			g.p16(v+textLine, 0)
-			g.p16(v+textColumn, 0xFFFE)
+			g.p16(v+musicPosition, 1)
+			g.p16(v+musicRow, 0)
+			g.p16(v+musicStart, 0xFFFE)
 			return
 		}
 		if g.d8(v+launched) == 0 {
@@ -330,7 +294,8 @@ func (g *Game) play() {
 	}
 	g.rules()
 	g.pause()
-	g.run(runDisplay, runEffects)
+	g.runDisplay()
+	g.animate()
 	if g.d8(v+freeze) != 0 {
 		g.p16(v+saveTime, 1)
 		g.saveLamp()
@@ -411,7 +376,8 @@ func (g *Game) lost() {
 		g.moveBalls()
 		g.rules()
 		g.pause()
-		g.run(runDisplay, runEffects)
+		g.runDisplay()
+		g.animate()
 	}
 	next := func(list, at uint32) uint32 { return g.d32(index(g.d32(v+list), int(g.s16(v+at)), 4)) }
 	busy := func() bool { return next(displayAll, displayAt) != 0 || g.d32(v+displayNow) != 0 }
@@ -419,9 +385,8 @@ func (g *Game) lost() {
 		for frame(); busy(); {
 			frame()
 		}
-		if l := g.d32(v + newsLayout); l != 0 {
-			g.p16(l+0x12, g.d16(l+0x22))
-			g.p32(l+0x16, 0)
+		if back := g.d32(v + backAnimation); back != 0 {
+			g.rewind(back)
 		}
 		g.p16(v+ballsToCome, g.d16(v+ballsToCome)+1)
 		g.setState(stateRelaunch)
@@ -444,7 +409,7 @@ func (g *Game) relaunch() {
 	g.moveBalls()
 	g.rules()
 	g.pause()
-	g.run(clearDisplay)
+	g.clearDisplay()
 	g.print(textDontMove)
 	g.join()
 	if g.d16(v+ballCount) != 0 && g.d8(v+launched) == 0 {
@@ -465,7 +430,7 @@ func (g *Game) again() {
 		g.blinkAll()
 		g.openGoals()
 		g.join()
-		g.run(clearDisplay)
+		g.clearDisplay()
 		g.print(textExtraBall)
 	}
 	g.setState(statePlay)
@@ -509,7 +474,8 @@ func (g *Game) pause() {
 		g.run(pictureFile)
 		g.p32(regVars, v)
 		g.p32(regA6, a6)
-		g.run(waitFrame, scroll, keysNow, clearDisplay)
+		g.run(waitFrame, scroll, keysNow)
+		g.clearDisplay()
 		g.print(textPaused)
 		if g.d16(pauseFrames)&blink != 0 {
 			g.print(textEscape)
@@ -529,14 +495,15 @@ func (g *Game) quit(scroll uint32) bool {
 	g.p8(v+keyYes, 0)
 	g.p8(keyTyped, 0)
 	for {
-		g.run(waitFrame, scroll, keysNow, restFlippers, clearDisplay)
+		g.run(waitFrame, scroll, keysNow, restFlippers)
+		g.clearDisplay()
 		g.print(textReallyQuit)
 		if g.d8(v+keyYes) != 0 {
 			g.p8(v+leaveTable, 0xFF)
 			return true
 		}
 		if g.d8(keyTyped) != 0 {
-			g.run(clearDisplay)
+			g.clearDisplay()
 			return false
 		}
 	}
@@ -623,11 +590,12 @@ func (g *Game) countBonus() {
 		}
 		g.run(waitFrame, scroll, keysNow, restFlippers)
 		g.blinkAll()
-		g.run(drawLamps, clearDisplay)
+		g.run(drawLamps)
+		g.clearDisplay()
 		g.p8(keyTyped, 0)
 		g.p32(regBall, gameHelp)
 		g.original(g.d32(v + bonusCount))
-		g.run(clearDisplay)
+		g.clearDisplay()
 		g.addDecimal(g.record()+8, v+bonusSum)
 		g.playerScore(g.d16(v+playerBit), g.record()+8)
 	}
@@ -640,7 +608,7 @@ func (g *Game) countBonus() {
 func (g *Game) playerScore(player uint16, score uint32) {
 	g.p8(textPlayerNo, '1'+uint8(player))
 	g.print(textPlayer)
-	g.score(bigNumber, score, 320, 2, 1, 1)
+	g.writeDecimal(textStyle{320, 2, 1, alignRight}, score)
 }
 
 // showBonus waits 1.5 seconds, or less if a key is pressed after half of one
@@ -681,7 +649,8 @@ func (g *Game) attract() {
 	if g.d8(v+showScores) != 0 {
 		g.lastScores()
 	} else {
-		g.run(runDisplay, runEffects)
+		g.runDisplay()
+		g.animate()
 		switch now := g.d8(v + attractNow); {
 		case now&0x80 != 0:
 			g.showRecords()
@@ -715,7 +684,7 @@ func (g *Game) attract() {
 func (g *Game) lastScores() {
 	const time = 100
 	v := g.vars()
-	g.run(clearDisplay)
+	g.clearDisplay()
 	now := g.d8(v + showScores)
 	if now&0x80 != 0 {
 		g.print(textGameOver)
@@ -761,14 +730,14 @@ func (g *Game) showRecords() {
 		}
 		return
 	}
-	g.run(clearDisplay)
+	g.clearDisplay()
 	n := g.d16(scoreShown)
 	g.p8(textRecordNo, '1'+uint8(n))
 	e := v + highScores + uint32(n)*scoreSize
 	for i := range uint32(3) {
 		g.p8(textRecordName+i, g.d8(e+i))
 	}
-	g.score(smallNumber, e+scoreSize, 320, 2, 1, 1)
+	g.writeRecord(textStyle{320, 2, 1, alignRight}, e+scoreSize)
 	g.print(textRecord)
 	g.p16(scoreFrames, g.frames(3))
 }
@@ -780,8 +749,8 @@ func (g *Game) names() {
 	if m := g.d32(v + namesMusic); m != 0 {
 		g.music(m)
 	}
-	g.run(clearDisplay)
-	g.score(bigNumber, g.record()+8, 160, 0, 0, 2)
+	g.clearDisplay()
+	g.writeDecimal(textStyle{160, 0, 0, alignCentre}, g.record()+8)
 	g.p16(v+playerBit, 1)
 	g.p8(nameFirst, 0)
 	for i := range uint32(g.d16(v + players)) {
@@ -830,7 +799,7 @@ func (g *Game) newScore(e uint32, below int, high uint16, low uint32) {
 	g.p8(textGotANo, digit)
 	g.p8(textEnterNo, digit)
 	g.nameWait(g.frames(3))
-	g.run(clearDisplay)
+	g.clearDisplay()
 	g.print(textGotA)
 	g.print(textHighScore)
 	g.nameWait(g.frames(3))
@@ -845,7 +814,7 @@ func (g *Game) typeName() {
 		g.p8(nameTyped+i, ' ')
 	}
 	ask := func() {
-		g.run(clearDisplay)
+		g.clearDisplay()
 		g.print(textEnter)
 		g.print(textEnterName)
 	}

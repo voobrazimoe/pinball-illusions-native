@@ -20,7 +20,10 @@ import (
 
 // scratch are the variables that nothing reads after a routine: the 68000's
 // registers but A4, A5 and A7, and what the translation keeps between its parts.
-var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x12860}, {0x25FC9, 0x2600D}}
+var scratch = [][2]uint32{{0x00, 0x10}, {0x18, 0x1C}, {0x20, 0x40}, {0x12815, 0x12860}, {0x25FC9, 0x2600D},
+	// numbers and fonts
+	{0x10102, 0x1010A}, {0x26ECB, 0x26ED3}, {0x276EA, 0x27723}, {0x27321, 0x27338}, {0x27A7D, 0x27A7E},
+	{0x30581, 0x30585}, {0x30782, 0x30784}}
 
 // checker runs routines both ways, on the same memory.
 type checker struct {
@@ -120,7 +123,7 @@ func TestPlay(t *testing.T) {
 		var k *checker
 		m.OnFrame = func(m *dos.Machine) bool {
 			play(m, r)
-			if m.Frame == 300 {
+			if k == nil && m.Frame >= 300 && m.State() == 4 {
 				k = newChecker(m)
 				for _, r := range g.Routines() {
 					if r.Name != "moveBalls" && !r.Waits { // or they would hide the others
@@ -130,7 +133,7 @@ func TestPlay(t *testing.T) {
 					}
 				}
 			}
-			return m.Frame < 700 && (k == nil || len(k.failures) == 0)
+			return m.Frame < 1700 && (k == nil || len(k.failures) == 0)
 		}
 		if err := m.Run(); !errors.Is(err, dos.ErrStopped) {
 			t.Fatal(err)

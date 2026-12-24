@@ -25,10 +25,8 @@ const (
 	saveTime     = 0xD3E
 	clockSeconds = 0x2A6E // of the wait, for the display
 
-	newsNow    = 0x2A58 // what the display shows while nothing else
-	newsLayout = 0x2A5C
 	displayNow = 0x2A2E
-	displayAll = 0x2A2A // a ring as showList
+	displayAll = 0x2A2A // programs to run, a ring as showList
 	displayAt  = 0x2A28
 
 	gameNow    = 0x2A70 // a video game: its first and its next part
@@ -108,8 +106,8 @@ func (g *Game) mode() {
 			return
 		}
 		g.p32(v+modeScript, 0)
-		g.p32(v+newsLayout, 0)
-		g.p32(v+newsNow, 0)
+		g.p32(v+backAnimation, 0)
+		g.p32(v+background, 0)
 	}
 	g.p32(v+modeGoal, 0)
 	g.p16(v+modeTime, 0)
@@ -263,8 +261,7 @@ func (g *Game) command(s uint32) bool {
 		g.p32(a+counterMore, g.d32(at+6))
 		g.p32(a+counterMore+4, g.d32(at+10))
 	case cmdMusic:
-		g.p32(regA0, a)
-		g.original(0x2F85C)
+		g.music(a)
 	case cmdVideoGame:
 		g.p32(v+gameNow, a)
 		g.p8(v+gameRuns, 0xFF)
@@ -331,8 +328,8 @@ func (g *Game) startMode(s uint32) {
 	g.p8(v+modeWaits, 0)
 	g.p8(v+modeRuns, 0xFF)
 	g.p8(v+modeEnds, 0)
-	g.p32(v+newsLayout, 0)
-	g.p32(v+newsNow, 0)
+	g.p32(v+backAnimation, 0)
+	g.p32(v+background, 0)
 	for goal := g.d32(v + openHead); goal != 0; goal = g.d32(goal + goalNext) {
 		if lamp := g.d32(goal + goalLamp); g.d8(goal)&notInModes != 0 && lamp != 0 {
 			g.off(lamp+lampOn, g.playerMask())

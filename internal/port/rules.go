@@ -121,7 +121,7 @@ func (g *Game) enterLane(b ball, r uint32) {
 
 func (g *Game) passLane(r uint32) {
 	g.lightFor(g.d32(r+laneLamp), r+lanePoints, r+laneMore)
-	g.effectAny(g.d32(r + laneEffect))
+	g.effect(g.d32(r + laneEffect))
 	g.showAny(g.d32(r + laneScript))
 }
 
@@ -252,7 +252,7 @@ func (g *Game) hitTarget(t uint32, no int16) {
 	}
 	group := g.d32(t + targetGroup)
 	g.lightFor(g.d32(t+targetLamp), group+groupPoints, group+groupMore)
-	g.effectAny(g.d32(t + targetEffect))
+	g.effect(g.d32(t + targetEffect))
 	g.showAny(g.d32(group + groupScript))
 	g.showAny(g.d32(t + targetScript))
 }

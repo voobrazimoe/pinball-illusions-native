@@ -49,15 +49,6 @@ func (g *Game) darkenGoal(goal uint32) {
 	}
 }
 
-// showNews gives the display something to show that does not wait for the
-// scripts (2FEDBh).
-func (g *Game) showNews(a uint32) {
-	if a != 0 {
-		g.p32(regA0, a)
-		g.original(0x2FEDB)
-	}
-}
-
 // open opens a goal for some frames.
 func (g *Game) open(goal uint32, frames uint16) {
 	g.p16(goal+goalTime, frames)
@@ -81,7 +72,7 @@ func (g *Game) announce(goal uint32) {
 	if lamp := g.d32(goal + goalLamp); lamp != 0 && !g.lampless(goal) {
 		g.signal(lamp)
 	}
-	g.effectAny(g.d32(goal + goalOpened))
+	g.effect(g.d32(goal + goalOpened))
 	g.showNews(g.d32(goal + goalNews))
 }
 
@@ -190,7 +181,7 @@ func (g *Game) reach(goal uint32) {
 	if lamp := g.d32(goal + goalOther); lamp != 0 {
 		g.set(lamp+lampOnToo, mask)
 	}
-	g.effectAny(g.d32(goal + goalEffect))
+	g.effect(g.d32(goal + goalEffect))
 
 	rec, arg := g.record(), g.d32(goal+goalArg)
 	switch g.d16(goal + goalKind) {
