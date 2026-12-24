@@ -1,0 +1,13 @@
+# the player's game files and everything made from them stay local
+game/
+cd32/
+build/
+*.EXE
+*.exe
+*.386
+*.BPC
+*.REL
+*.bin
+*.gog
+*.iso
+__pycache__/

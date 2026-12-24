@@ -1,0 +1,36 @@
+# Code the scan cannot place by itself, and data that reads like code.
+entry 2A3
+entry A39C      # far jump through A2BB: the translated engine starts here
+entry 2E35
+entry 2F14
+entry 44FE
+entry 9606
+data 0 9D
+data E9C 1190
+data 5289 61D9
+data 7ABC 90DC
+data BBA3 101F3
+data 10594 10754
+data 1183F 1187F
+data 11AE9 11BE9
+data 15212 15300
+data 168C9 174B1
+data 174C7 1764D
+data 1765F 2600D
+data 283BE 28C45
+data 32DE3 32F16
+data 33068 35B0D
+data 35E94 3D320
+data 3D409 441F2
+data 44201 46480
+data 433E 434C
+data 26A07 26A6D
+data 2DA0A 2DA7B
+data 2AFDE 2AFF5
+entry 39C8
+entry 4C0F
+entry 29832
+entry 29980
+data 29908 2994A
+data 174B1 174C7
+data 441F2 44201
