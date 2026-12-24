@@ -83,7 +83,8 @@ func (g *Game) Routines() []Routine {
 	}
 	list = append(list, g.textRoutines()...)
 	list = append(list, g.displayRoutines()...)
-	return append(list, g.drawRoutines()...)
+	list = append(list, g.drawRoutines()...)
+	return append(list, g.setupRoutines()...)
 }
 
 // The 68000's registers, which the original keeps in memory.

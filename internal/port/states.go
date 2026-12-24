@@ -183,7 +183,13 @@ func (g *Game) setup() {
 		g.p16(rec+bonusTimes, 0)
 		g.p8(rec+bonusKept, 0)
 	}
-	g.run(0x29AB3, 0x29AF9, 0x29FFA, 0x29ED6, 0x2A39A, 0x2A30E)
+	const newGame = true
+	g.resetBalls()
+	g.resetLamps(newGame)
+	g.resetCounters(newGame)
+	g.resetGoals(newGame)
+	g.resetTargets(newGame)
+	g.resetDisplay()
 	g.p16(v+ballCount, 1)
 	g.p8(v+launched, 0xFF)
 	g.p8(v+relaunched, 0)
@@ -528,7 +534,7 @@ func (g *Game) bonus() {
 			left := g.d16(v+ballNumber) - 1
 			g.p16(v+ballNumber, left)
 			if left == 0 {
-				g.run(0x29AF9)
+				g.resetLamps(true)
 				g.setState(stateNames)
 				g.p8(v+gameOver, 0)
 				return
@@ -541,7 +547,13 @@ func (g *Game) bonus() {
 		g.setState(stateServe)
 	}
 	g.p32(regA0, rec)
-	g.run(0x29AB3, 0x29BE1, 0x2A113, 0x29CE3, 0x2A30E, 0x2A421)
+	const newGame = false
+	g.resetBalls()
+	g.resetLamps(newGame)
+	g.resetCounters(newGame)
+	g.resetGoals(newGame)
+	g.resetDisplay()
+	g.resetTargets(newGame)
 	g.newBonus()
 	if g.d8(rec+extraBalls) != 0 {
 		if lamp := g.d32(g.d32(v + againLamp)); lamp != 0 {
