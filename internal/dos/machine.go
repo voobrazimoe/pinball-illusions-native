@@ -75,6 +75,7 @@ const (
 	StatePlay    = 4
 	StateServe   = 6 // the ball waits at the plunger
 	StateLost    = 7
+	StateAgain   = 8 // an extra ball waits there
 )
 
 // Program is the translation of the original (tools/x86go.py), to check

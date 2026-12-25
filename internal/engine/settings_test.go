@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"os"
 	"testing"
@@ -117,5 +118,100 @@ func TestMousePlunger(t *testing.T) {
 	e.PlungerFire()
 	if run(20); e.m.Waiting() || e.State().MouseActive {
 		t.Fatal("the ball did not leave")
+	}
+}
+
+// TestSecondBall has a ball come to the plunger during play, as it does when
+// a lock keeps the one before, and launches it with the mouse button.
+func TestSecondBall(t *testing.T) {
+	dir := os.Getenv("PI_GAME_DIR")
+	if dir == "" {
+		t.Skip("PI_GAME_DIR is not set")
+	}
+	const back = 0x7F // the game's key for debugging
+	for table := 1; table <= TableCount; table++ {
+		e, err := Load(dos.Program{}, dir, Start{Table: table}, false, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func(frames int) {
+			for range frames {
+				e.step()
+			}
+		}
+		run(100)
+		e.Key(keyF1)
+		run(250)
+		e.PlungerFire()
+		for i := 0; e.m.State() != dos.StatePlay; i++ {
+			if run(1); i == 1000 {
+				t.Fatalf("table %d: state %d after the launch", table, e.m.State())
+			}
+		}
+		e.setKey(back, true)
+		run(2)
+		e.setKey(back, false)
+		mem := e.m.Heap()
+		mem[binary.LittleEndian.Uint32(mem[0x14:])+0xFC5] = 0 // it also stops the balls
+		for i := 0; i < 300 && !e.m.Waiting(); i++ {
+			run(1)
+		}
+		if e.m.State() != dos.StatePlay || !e.m.Waiting() {
+			t.Fatalf("table %d: state %d, no ball at the plunger", table, e.m.State())
+		}
+		if !e.State().MouseActive {
+			t.Fatalf("table %d: the plunger does not work", table)
+		}
+		e.PlungerFire()
+		if run(20); e.m.Waiting() || e.State().MouseActive {
+			t.Fatalf("table %d: the ball did not leave", table)
+		}
+		e.Close()
+	}
+}
+
+// TestBallOutside puts the ball beside the table. It has to come back.
+func TestBallOutside(t *testing.T) {
+	dir := os.Getenv("PI_GAME_DIR")
+	if dir == "" {
+		t.Skip("PI_GAME_DIR is not set")
+	}
+	const (
+		fields, ballList = 0x14, 0x1046
+		exactX           = 0x1E
+	)
+	for table := 1; table <= TableCount; table++ {
+		e, err := Load(dos.Program{}, dir, Start{Table: table}, false, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func(frames int) {
+			for range frames {
+				e.step()
+			}
+		}
+		run(100)
+		e.Key(keyF1)
+		run(250)
+		e.PlungerFire()
+		for i := 0; e.m.State() != dos.StatePlay; i++ {
+			if run(1); i == 1000 {
+				t.Fatalf("table %d: state %d after the launch", table, e.m.State())
+			}
+		}
+		mem := e.m.Heap()
+		get := func(a uint32) uint32 { return binary.LittleEndian.Uint32(mem[a:]) }
+		ball := get(get(fields) + ballList)
+		binary.LittleEndian.PutUint32(mem[ball+exactX:], 400<<10)
+		run(2)
+		for i := 0; e.m.State() != dos.StatePlay; i++ {
+			if run(1); e.ended || i == 2000 {
+				t.Fatalf("table %d: state %d, %v", table, e.m.State(), e.Err())
+			}
+		}
+		if x := get(ball+exactX) >> 10; x >= 336 {
+			t.Fatalf("table %d: the ball is at %d", table, x)
+		}
+		e.Close()
 	}
 }

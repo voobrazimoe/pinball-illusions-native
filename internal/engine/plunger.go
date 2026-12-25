@@ -15,6 +15,16 @@ func (e *Engine) PlungerFire() {
 	}
 }
 
+// mousePlunger tells whether a ball waits for the player to launch it. That is
+// not only before a ball's first launch: when a lock holds the one in play,
+// the next comes to the plunger while the game goes on.
 func (e *Engine) mousePlunger() bool {
-	return !e.ended && e.m.Screen() == dos.Table && e.m.State() == dos.StateServe && e.m.Waiting()
+	if e.ended || e.m.Screen() != dos.Table || e.m.Paused() || e.m.Asking() {
+		return false
+	}
+	switch e.m.State() {
+	case dos.StateServe, dos.StateAgain, dos.StatePlay, dos.StateLost:
+		return e.m.Waiting()
+	}
+	return false
 }

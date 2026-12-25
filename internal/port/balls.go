@@ -20,7 +20,10 @@ const (
 	refresh = 0xCB8E // frames per second
 )
 
-const tableHeight = 600
+const (
+	tableHeight = 600
+	ballWidth   = 16
+)
 
 // ball is a ball's record.
 type ball struct {
@@ -121,6 +124,10 @@ func (g *Game) step() {
 		px, py := int16(int32(x)>>10), int16(int32(y)>>10)
 		b.p16(ballX, px)
 		b.p16(ballY, py)
+		if px >= 4*tableRow || px < -ballWidth || py < -ballWidth {
+			g.bringBack(b)
+			return
+		}
 
 		row := g.s16(index(v+cellRows, int((py+8)>>3), 2))
 		cell := row + (px+8)>>3
@@ -146,6 +153,20 @@ func (g *Game) step() {
 		}
 		g.p16(v+othersLeft, 0)
 	})
+}
+
+// bringBack has a ball launched again that is outside of the table. In a
+// multiball one can be knocked off a ramp and fly over the side. The original
+// takes what comes after the table's data for its surfaces then.
+func (g *Game) bringBack(b ball) {
+	g.toPlunger(b)
+	if s := g.d16(g.vars() + gameState); s == stateServe || s == stateAgain {
+		return // these do not look for lost balls
+	}
+	b.p8(ballGone, 0xFF)
+	if t := g.vars() + saveTime; g.d16(t) == 0 {
+		g.p16(t, 2) // as a ball that is lost too early
+	}
 }
 
 // perFrame turns a speed for 50 frames a second into one for the screen's.
