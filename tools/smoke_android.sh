@@ -43,9 +43,18 @@ wait_for 'A1_VIEWPORT.*orientation=portrait'
 adb shell input keyevent KEYCODE_F1 KEYCODE_ENTER KEYCODE_SHIFT_LEFT KEYCODE_SPACE
 adb shell input swipe 500 1200 500 600 200
 adb shell input keyevent KEYCODE_HOME
-adb logcat -c
+wait_for 'A3_INPUT_STATE resumed=0'
+adb logcat -c -b main
 adb shell am start -W -n "$package/.PinballActivity" --ez PF_DIAGNOSTICS true
 wait_for 'A3_INPUT_STATE resumed=1 focused=1'
-test "$pid" = "$(adb shell pidof "$package" | tr -d '\r')"
-if log | grep -E 'ERROR|FATAL|Fatal signal|UnsatisfiedLinkError'; then exit 1; fi
+now=$(adb shell pidof "$package" | tr -d '\r' || true)
+if [ "$pid" != "$now" ]; then
+    echo "the app was restarted in the background: process $pid, now ${now:-none}" >&2
+    adb shell dumpsys activity exit-info "$package" >&2
+    adb logcat -d -b crash | tail -80 >&2
+    adb logcat -d -b events | grep -E 'am_(proc|kill|crash|anr|low)' | tail -30 >&2
+    exit 1
+fi
+# the emulator's own system apps may crash; only this one counts
+if log | grep -E "PinballIllusions.*ERROR|Process: $package|Fatal signal.*pid $pid |UnsatisfiedLinkError"; then exit 1; fi
 echo 'OK: first screen, rotation, input and background'
