@@ -26,6 +26,10 @@ type Game struct {
 	// whether to leave.
 	Paused, Asking bool
 
+	// AtRest, if set, runs whenever a table goes on with the routine of its
+	// state: what is not in the program's memory then is in Archive.
+	AtRest func()
+
 	// Settings, if set, gives those that the host adds to the options.
 	Settings func() []Setting
 }

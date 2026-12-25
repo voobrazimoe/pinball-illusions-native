@@ -563,6 +563,10 @@ func (g *Game) tableLoop() {
 	g.p8(v+leaveTable, 0)
 	g.startMusic()
 	for g.d8(v+leaveTable) == 0 {
+		if g.AtRest != nil {
+			g.AtRest()
+			v = g.vars() // it may have put another game here
+		}
 		g.run(states[g.d16(v+gameState)])
 	}
 }

@@ -101,6 +101,7 @@ type Engine struct {
 	held      [len(actionKeys)]bool // by the hosts' SetAction
 	pad       pad
 	pcm       []byte
+	keep      keep
 
 	picture *image.Paletted
 	img     *image.RGBA
@@ -134,6 +135,9 @@ func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engi
 		return nil, err
 	}
 	e.fromLauncher()
+	if e.restore(ns) {
+		return e, nil
+	}
 	return e, e.launch(from, ns)
 }
 
@@ -169,6 +173,8 @@ func (e *Engine) launch(from Start, ns int64) error {
 	}
 	e.from, e.m, e.audio, e.ended = from, m, audio, false
 	clear(e.pulses)
+	e.keep = keep{}
+	m.AtRest(e.atRest)
 	audio.Mode = e.music
 	m.AddSettings(e.optionRows)
 	run, done := make(chan bool), make(chan error)
@@ -234,7 +240,7 @@ func (e *Engine) step() {
 			continue
 		}
 		delete(e.pulses, k)
-		e.m.Key(k, false)
+		e.setKey(k, false)
 	}
 	length := e.frame()
 	e.due += length
@@ -242,6 +248,7 @@ func (e *Engine) step() {
 	e.run <- true
 	e.wait()
 	e.ticks++
+	e.keep.steps++
 	n := int(e.samples)
 	e.pcm = append(e.pcm, e.audio.Render(n)...)
 	e.samples -= float64(n)
@@ -360,9 +367,22 @@ func (e *Engine) State() hostabi.State {
 // Err is why the program ended by itself, if it did.
 func (e *Engine) Err() error { return e.failed }
 
-func (e *Engine) Close() error { e.stop(); return nil }
+// Close ends the program. A suspended game stays for the next launch: the
+// system closes an app that is in the background. A running one is over.
+func (e *Engine) Close() error {
+	if !e.suspended {
+		e.forget()
+	}
+	e.stop()
+	return nil
+}
 
+// Suspend stops the clock while the app is in the background. A ball in play
+// waits in the pause then.
 func (e *Engine) Suspend() error {
+	if e.suspended {
+		return nil
+	}
 	e.suspended = true
 	e.held = [len(actionKeys)]bool{}
 	e.releasePad()
@@ -371,14 +391,19 @@ func (e *Engine) Suspend() error {
 	}
 	if e.m.Screen() == dos.Table {
 		for _, k := range []uint8{keyLeft, keyRight, keyEnter, keySpace} {
-			e.m.Key(k, false)
+			e.setKey(k, false)
+		}
+		if e.m.State() == dos.StatePlay && !e.m.Paused() && !e.m.Asking() {
+			e.press(keyP)
 		}
 	}
+	e.keepGame()
 	return nil
 }
 
 func (e *Engine) Resume(ns int64) error {
 	e.due += float64(ns - e.now)
 	e.now, e.suspended = ns, false
+	e.forget() // the game goes on here
 	return nil
 }

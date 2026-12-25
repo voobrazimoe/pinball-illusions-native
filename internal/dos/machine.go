@@ -138,7 +138,9 @@ type Machine struct {
 	started   int      // when the sound driver was
 	callbacks map[uint32]far
 	timer     bool
-	audio     *Audio // nil for a silent machine
+	code16    []uint32 // where the game's 16-bit code is, from Base
+	driver    uint32   // and the sound driver
+	audio     *Audio   // nil for a silent machine
 }
 
 // Load reads the unpacked game in dir and prepares table (1 to 4), or for 0

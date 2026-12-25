@@ -85,7 +85,7 @@ Android 8.1 or later. Install the APK, then tap **Import GOG installer** and pic
 - An upright screen shows the whole table. On its side the table scrolls, unless VIEW in the options says otherwise.
 - Keyboards and gamepads work as on the desktop, and hide the touch controls.
 
-The game in progress is lost when Android closes the app in the background.
+A ball in play waits in the pause when you leave the app. If Android closes it meanwhile, the next start goes on with that game, once: it is not a way to save games.
 
 ## Options
 

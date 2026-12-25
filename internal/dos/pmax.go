@@ -71,6 +71,7 @@ func (m *Machine) service(f uint16) bool {
 	case 0x9314: // access rights: the game makes a block 16-bit code
 		if a := c.Base(c.BX()); c.CX()&0x4008 == 8 {
 			c.Funcs[a-Base] = func() { c.Small(a) }
+			m.code16 = append(m.code16, a-Base)
 		}
 	case 0x9204, 0x9207, 0x920A: // block with a selector
 		c.SetAX(m.selector(m.alloc(c.EBX)))
@@ -139,6 +140,7 @@ func (m *Machine) loadFile(name string) {
 	case strings.HasSuffix(base, ".SDR"):
 		c.Mem[a] = 0xCB // retf
 		c.Funcs[a-Base] = m.sound
+		m.driver = a - Base
 	case strings.HasSuffix(base, ".BPC"):
 		t := base[len(base)-5] - '1' // T001.BPC and on
 		if t >= tableCount {

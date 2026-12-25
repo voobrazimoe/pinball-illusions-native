@@ -39,7 +39,7 @@ const (
 // each of those pieces is in the modules too, so it can do without the CD.
 type Audio struct {
 	Driver *sound.Driver
-	cd     *cdaudio.Player
+	cd     *cdPlayer
 	useCD  bool
 	volume int  // of the CD, 0 to 255
 	event  bool // the CD track is for an event, like a jingle
@@ -57,6 +57,8 @@ type Audio struct {
 	inMenu bool // with music of its own, not the end of the intro's
 	again  bool // it was, for a track that repeats
 	rest   int  // frames of the attract mode since the music has stopped
+
+	modules [2]string // the files in the driver's slots
 }
 
 // NewAudio gives m sound; without it, the game runs as in tools/oracle.py.
@@ -66,7 +68,7 @@ func (m *Machine) NewAudio(useCD bool) (*Audio, error) {
 	if err != nil {
 		return nil, fmt.Errorf("CD music: %w", err)
 	}
-	a := &Audio{Driver: sound.New(), cd: cdaudio.NewPlayer(disc, sound.Rate), useCD: useCD, volume: 255}
+	a := &Audio{Driver: sound.New(), cd: &cdPlayer{player: cdaudio.NewPlayer(disc, sound.Rate)}, useCD: useCD, volume: 255}
 	a.Driver.Silent = a.silent
 	m.audio = a
 	return m.audio, nil
@@ -93,7 +95,7 @@ func (a *Audio) String() string {
 		s += " jingle"
 	}
 	if a.cd.Playing() {
-		s += fmt.Sprintf(", CD track %d volume %d", a.cd.Track, a.volume)
+		s += fmt.Sprintf(", CD track %d volume %d", a.cd.track, a.volume)
 	}
 	return s
 }
@@ -233,6 +235,25 @@ func (a *Audio) frame(m *Machine) {
 	}
 }
 
+func (a *Audio) load(m *Machine, slot int, name string) error {
+	b, err := m.open(name)
+	if err != nil {
+		return err
+	}
+	if err := a.Driver.Load(slot, b); err != nil {
+		return err
+	}
+	a.modules[slot] = name
+	return nil
+}
+
+func (a *Audio) unload(slot int) {
+	a.Driver.Unload(slot)
+	if slot < len(a.modules) {
+		a.modules[slot] = ""
+	}
+}
+
 // call is the sound driver's one entry, function number in EAX.
 func (a *Audio) call(m *Machine) {
 	c, d := m.C, a.Driver
@@ -245,15 +266,12 @@ func (a *Audio) call(m *Machine) {
 		d.Stop()
 	case 0x04:
 		name := m.text(c.ESB + c.EDX)
-		b, err := m.open(name)
-		if err == nil {
-			err = d.Load(int(c.BL()), b)
-		}
+		err := a.load(m, int(c.BL()), name)
 		if err != nil && !os.IsNotExist(err) { // table 4 has one module
 			m.stop("%s: %v", name, err)
 		}
 	case 0x05:
-		d.Unload(int(c.BL()))
+		a.unload(int(c.BL()))
 	case 0x06:
 		if f, ok := m.callbacks[0x11]; ok && d.Ended() {
 			m.callback(f)
@@ -305,5 +323,5 @@ func (a *Audio) Track() int {
 	if a.volume == 0 {
 		return 0
 	}
-	return a.cd.Track
+	return a.cd.track
 }

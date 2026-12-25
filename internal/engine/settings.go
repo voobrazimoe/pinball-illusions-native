@@ -60,6 +60,7 @@ func (e *Engine) setAll(keys ...[2]string) {
 const (
 	keyS = 0x1F
 	keyM = 0x32
+	keyP = 0x19
 	keyV = 0x2F
 )
 
@@ -109,8 +110,13 @@ func (e *Engine) nextMusic() {
 
 func (e *Engine) nextTracks() {
 	e.useCD = !e.useCD
-	e.audio.SetCD(e.useCD)
+	e.setCD(e.useCD)
 	e.saveMusic()
+}
+
+func (e *Engine) setCD(on bool) {
+	e.keep.add(input{CD: true, Down: on})
+	e.audio.SetCD(on)
 }
 
 func (e *Engine) saveMusic() {

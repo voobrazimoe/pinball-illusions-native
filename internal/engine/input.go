@@ -40,6 +40,12 @@ func (e *Engine) holdAction(action uint32) {
 
 func (e *Engine) hold(k uint8, down bool) {
 	delete(e.pulses, k)
+	e.setKey(k, down)
+}
+
+// setKey is every key that the game gets.
+func (e *Engine) setKey(k uint8, down bool) {
+	e.keep.add(input{Key: k, Down: down})
 	e.m.Key(k, down)
 }
 
@@ -74,7 +80,7 @@ func (e *Engine) Key(code uint8) {
 }
 
 func (e *Engine) press(code uint8) {
-	e.m.Key(code, true)
+	e.setKey(code, true)
 	e.pulses[code] = pulse
 }
 
