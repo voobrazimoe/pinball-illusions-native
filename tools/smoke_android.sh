@@ -19,7 +19,7 @@ wait_for() {
         n=$((n + 1))
         if [ "$n" -ge 120 ]; then
             echo "timed out waiting for: $1" >&2
-            log >&2
+            log | grep -v 'A6_PRESENT\|A4_AUDIO' >&2
             adb logcat -d | tail -150 >&2
             exit 1
         fi
@@ -41,7 +41,7 @@ wait_for 'A1_VIEWPORT.*orientation=landscape'
 adb shell wm user-rotation lock 0
 wait_for 'A1_VIEWPORT.*orientation=portrait'
 adb shell input keyevent KEYCODE_F1 KEYCODE_ENTER KEYCODE_SHIFT_LEFT KEYCODE_SPACE
-adb shell input swipe 500 1200 500 600 200
+adb shell input swipe 250 600 250 300 200
 adb shell input keyevent KEYCODE_HOME
 wait_for 'A3_INPUT_STATE resumed=0'
 adb logcat -c -b main
