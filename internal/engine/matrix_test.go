@@ -72,6 +72,12 @@ func TestMatrix(t *testing.T) {
 	if e.matrixTop || e.wholeBottom || e.fullTable || e.music != music.All {
 		t.Fatal("Esc does not take the settings back")
 	}
+	e.SetPresentation(true) // an upright phone, whatever VIEW is
+	if e.nextMatrix(); !e.wholeBottom || e.matrixTop || e.matrix() != "bottom" {
+		t.Fatal("an upright screen does not change the place that it shows")
+	}
+	e.nextMatrix()
+	e.SetPresentation(false)
 	if err := e.launch(Start{Options: true}, e.now); err != nil {
 		t.Fatal(err)
 	}

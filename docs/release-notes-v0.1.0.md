@@ -25,5 +25,4 @@ unpack the `tar.xz` and run `./AppRun`.
 On Android 8.1 or later install the APK, then import the GOG installer or the game's
 folder.
 
-This is a beta. It has had little testing on physical Windows machines, and nobody
-has played the Linux and Mac builds yet.
+This is a beta. Nobody has played the Linux and Mac builds yet.

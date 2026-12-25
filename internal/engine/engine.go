@@ -287,7 +287,7 @@ func (e *Engine) Next() int64 { return int64(e.due) + 1 }
 
 func (e *Engine) render() {
 	switch table := e.m.Screen() == dos.Table; {
-	case table && (e.fullTable || e.tallHost):
+	case table && e.wholeTable():
 		e.picture = e.m.VGA.FullTable(e.picture, e.wholeBottom)
 	case table && e.matrixTop:
 		e.picture = e.m.VGA.PictureSwapped(e.picture)

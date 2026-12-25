@@ -117,7 +117,6 @@ pinballillusions.exe -data-dir "D:\Games\Pinball Illusions"
 
 ## Ограничения beta
 
-- Сборку для Windows пока мало проверяли на настоящих компьютерах с Windows.
 - Дискетная версия не поддерживается.
 
 ## Сборка и документация

@@ -137,34 +137,44 @@ func (e *Engine) nextView() {
 	e.set(viewKey, name)
 }
 
-// matrix is where the display is in the view that is chosen. Each view keeps
-// its own place.
-func (e *Engine) matrix() string {
-	if e.matrixTop && !e.fullTable || !e.wholeBottom && e.fullTable {
+// wholeTable tells whether tables are shown whole: by choice, or because the
+// host's screen is upright.
+func (e *Engine) wholeTable() bool { return e.fullTable || e.tallHost }
+
+func matrixName(top bool) string {
+	if top {
 		return "top"
 	}
 	return "bottom"
 }
 
-func (e *Engine) nextMatrix() {
-	if e.fullTable {
-		e.wholeBottom = !e.wholeBottom
-		e.set(wholeKey, e.matrix())
-		return
+// matrix is where the display is in the view that is shown. Each view keeps
+// its own place.
+func (e *Engine) matrix() string {
+	if e.wholeTable() {
+		return matrixName(!e.wholeBottom)
 	}
-	e.matrixTop = !e.matrixTop
-	e.set(matrixKey, e.matrix())
+	return matrixName(e.matrixTop)
+}
+
+func (e *Engine) nextMatrix() {
+	if e.wholeTable() {
+		e.setMatrix(e.matrixTop, !e.wholeBottom)
+	} else {
+		e.setMatrix(!e.matrixTop, e.wholeBottom)
+	}
 }
 
 // setMatrix sets the place in both views.
 func (e *Engine) setMatrix(top, wholeBottom bool) {
-	view := e.fullTable
-	for _, e.fullTable = range []bool{false, true} {
-		if e.fullTable && e.wholeBottom != wholeBottom || !e.fullTable && e.matrixTop != top {
-			e.nextMatrix()
-		}
+	if e.matrixTop != top {
+		e.matrixTop = top
+		e.set(matrixKey, matrixName(top))
 	}
-	e.fullTable = view
+	if e.wholeBottom != wholeBottom {
+		e.wholeBottom = wholeBottom
+		e.set(wholeKey, matrixName(!wholeBottom))
+	}
 }
 
 func tracksName(cd bool) string {

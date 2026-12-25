@@ -117,7 +117,6 @@ A few things differ on purpose. See [changes from the original](docs/changes-fro
 
 ## Beta limitations
 
-- The Windows build has had little testing on physical Windows machines so far.
 - The floppy version is not supported.
 
 ## Build and documentation
