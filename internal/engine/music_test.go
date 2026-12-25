@@ -77,6 +77,17 @@ func (l *listener) until(mode uint32) {
 	l.t.Fatalf("mode %d, not %d", l.e.State().Mode, mode)
 }
 
+// menu waits for the menu, or its title and credits.
+func (l *listener) menu() {
+	l.t.Helper()
+	for range 200 {
+		if l.run(5); l.e.m.Screen() == dos.Menu {
+			return
+		}
+	}
+	l.t.Fatalf("mode %d, not the menu", l.e.State().Mode)
+}
+
 func musicDirs(t *testing.T) map[string]string {
 	dirs := map[string]string{}
 	for name, env := range map[string]string{"modules": "PI_GAME_DIR", "CD": "PI_CD_GAME_DIR"} {
@@ -108,7 +119,7 @@ func TestMenuMusic(t *testing.T) {
 				}
 				l.run(60)
 				l.press(keySpace)
-				l.until(modeSelector)
+				l.menu()
 				menu("first")
 				l.press(keySpace) // the credits
 				l.run(500)
@@ -116,7 +127,7 @@ func TestMenuMusic(t *testing.T) {
 				l.until(modeAttract)
 				l.run(200)
 				l.press(keyEsc, keyY)
-				l.until(modeSelector)
+				l.menu()
 				menu("after a table")
 			}
 			for i, want := range heard[0] {

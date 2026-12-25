@@ -20,5 +20,9 @@ The port plays as the DOS CD version does. What it does differently, on purpose:
   `/O`.
 - **The whole table** can be shown at once, and the score display put at the top
   or the bottom.
+- **Leaving the window or the app pauses the ball**, as in Pinball Fantasies. If
+  the system ends the app before the player comes back, the next start goes on
+  with the game that was suspended. That works once, so it does not take a game
+  back in time (`internal/engine/suspend.go`).
 
 The options have rows for these: VIEW, MATRIX, MUSIC, TRACKS and CRT.

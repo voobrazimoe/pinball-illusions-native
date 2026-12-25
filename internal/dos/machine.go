@@ -138,7 +138,9 @@ type Machine struct {
 	started   int      // when the sound driver was
 	callbacks map[uint32]far
 	timer     bool
-	audio     *Audio // nil for a silent machine
+	code16    []uint32 // where the game's 16-bit code is, from Base
+	driver    uint32   // and the sound driver
+	audio     *Audio   // nil for a silent machine
 }
 
 // Load reads the unpacked game in dir and prepares table (1 to 4), or for 0
@@ -388,6 +390,9 @@ func (m *Machine) Waiting() bool {
 // player really wants to leave.
 func (m *Machine) Paused() bool { return m.game != nil && m.game.Paused }
 func (m *Machine) Asking() bool { return m.game != nil && m.game.Asking }
+
+// Choosing tells whether the menu shows the tables, not the title or credits.
+func (m *Machine) Choosing() bool { return m.game == nil || m.game.Choosing() }
 
 // Joining tells whether a table waits for a game to start, or for the first
 // ball's launch, when more players can still join.
