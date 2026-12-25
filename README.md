@@ -4,6 +4,13 @@
 
 Native beta reimplementation of the DOS CD version of **Pinball Illusions** for modern Windows, Linux, macOS and Android. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native) and [Pinball Dreams Native](https://github.com/voobrazimoe/pinball-dreams-native).
 
+<p align="center">
+  <a href="docs/screenshots/law-n-justice.png"><img src="docs/screenshots/law-n-justice.png" width="24%" alt="Law 'n Justice during a game"></a>
+  <a href="docs/screenshots/babewatch.png"><img src="docs/screenshots/babewatch.png" width="24%" alt="Babewatch during a game"></a>
+  <a href="docs/screenshots/extreme-sports.png"><img src="docs/screenshots/extreme-sports.png" width="24%" alt="Extreme Sports during a game"></a>
+  <a href="docs/screenshots/the-vikings.png"><img src="docs/screenshots/the-vikings.png" width="24%" alt="The Vikings during a game"></a>
+</p>
+
 > **Important:** no game files are included. You need your own legally obtained copy of the DOS CD version (the GOG release works).
 
 ## Quick start
