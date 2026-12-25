@@ -3,7 +3,7 @@ module pinballillusions
 go 1.24.0
 
 require (
-	github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261224234550-f0b44d4dc198
+	github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261225080016-777c4c2e169d
 	golang.org/x/image v0.25.0
 )
 
