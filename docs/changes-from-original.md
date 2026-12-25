@@ -14,6 +14,8 @@ The port plays as the DOS CD version does. What it does differently, on purpose:
 - **The Vikings do not hang** when one ball gets more than eight of the random
   awards. The original gives each of them once per ball and then looks for
   another one forever; here they start over.
+- **A ball that flies over the side of the table comes back** to the plunger. In
+  a multiball one can be knocked off a ramp; the original loses its way then.
 - **The high resolutions always work**, so there is no message about the SVGA
   card after the options.
 - **F10 opens the options.** In the original they are shown when it starts with
