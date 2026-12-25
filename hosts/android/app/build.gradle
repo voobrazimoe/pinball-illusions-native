@@ -1,0 +1,92 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The Android host is shared with Pinball Fantasies: it comes with the trilogy
+// Go module at the version go.mod names, like the other hosts.
+def trilogy = providers.exec {
+    workingDir rootDir
+    commandLine 'go', 'list', '-m', '-f', '{{.Dir}}', 'github.com/voobrazimoe/pinball-fantasies-native/trilogy'
+}.standardOutput.asText.get().trim()
+if (!trilogy) {
+    throw new GradleException('trilogy module not found: run tools/build_android_engine.sh first')
+}
+def shared = "${trilogy}/hosts/android"
+def engines = file('../../../build/android')
+
+android {
+    namespace 'io.github.voobrazimoe.pinballillusions'
+    compileSdk 36
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'io.github.voobrazimoe.pinballillusions'
+        minSdk 27
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared', "-DPF_ENGINE_DIR=${engines}", "-DPF_GAME_DIR=${file('../../macos')}", '-DPF_LOG_TAG=PinballIllusions'
+            }
+        }
+    }
+
+    // As in Fantasies: with the signing key in the environment a release build
+    // installs over the previous one; without it only debug builds are signed.
+    def signingStore = System.getenv('PF_SIGNING_STORE_FILE')
+    signingConfigs {
+        if (signingStore) {
+            release {
+                storeFile file(signingStore)
+                storePassword System.getenv('PF_SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('PF_SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('PF_SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (signingStore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    sourceSets {
+        main.java.srcDirs += "${shared}/java"
+        main.jniLibs.srcDirs = [engines]
+    }
+
+    buildFeatures {
+        prefab true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("${shared}/cpp/CMakeLists.txt")
+            version '3.22.1'
+            // the module folder is read-only
+            buildStagingDirectory file('../../../build/android-cxx')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'com.google.oboe:oboe:1.10.0'
+    implementation 'androidx.games:games-activity:4.4.2'
+}

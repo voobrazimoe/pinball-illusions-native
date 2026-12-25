@@ -2,7 +2,7 @@
 
 **English** | [Русский](README.ru.md)
 
-Native beta reimplementation of the DOS CD version of **Pinball Illusions** for modern Windows, Linux and macOS. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native) and [Pinball Dreams Native](https://github.com/voobrazimoe/pinball-dreams-native).
+Native beta reimplementation of the DOS CD version of **Pinball Illusions** for modern Windows, Linux, macOS and Android. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native) and [Pinball Dreams Native](https://github.com/voobrazimoe/pinball-dreams-native).
 
 > **Important:** no game files are included. You need your own legally obtained copy of the DOS CD version (the GOG release works).
 
@@ -18,7 +18,7 @@ The CD music is imported too if the copy has it as OGG files, as the GOG release
 
 - All four tables: Law 'n Justice, Babewatch, Extreme Sports and The Vikings, with their original rules, physics, multiball, video games, music and high scores.
 - The original intro, table menu with information about each table, and options screen.
-- Native builds for Windows, Linux and macOS, no emulator.
+- Native builds for Windows, Linux, macOS and Android, no emulator.
 - Scrolling view in the four original resolutions, or the whole table at once, with the score display at the top or the bottom.
 - CD tracks or modules, to change at any time.
 - Gamepads, CRT profiles (`LOTTES`, `HYLLIAN`, `PI`) and remembered fullscreen.
@@ -76,6 +76,17 @@ On a gamepad:
 
 Names for the high scores are typed on a keyboard.
 
+## Android
+
+Android 8.1 or later. Install the APK, then tap **Import GOG installer** and pick `setup_….exe`, or **Import game folder** for a folder with `ILLUSION.EXE` or an installed GOG copy. The import needs about 400 MB of free space for a while.
+
+- The lower corners are the flippers. Pull down on the right side of the table and let go to launch the ball. Tap the middle of the table, or shake the device, to nudge.
+- The menu, options, pause and names have buttons on the screen; the menu button opens music, CRT, volume and touch settings.
+- An upright screen shows the whole table. On its side the table scrolls, unless VIEW in the options says otherwise.
+- Keyboards and gamepads work as on the desktop, and hide the touch controls.
+
+A ball in play waits in the pause when you leave the app. If Android closes it meanwhile, the next start goes on with that game, once: it is not a way to save games.
+
 ## Options
 
 `F10` opens the options, except during a game. The original's: 3 or 5 balls, table angle, scrolling, the most balls in a multiball, tilt and resolution. The port adds the view, the place of the score display (each view keeps its own), music, tracks and the CRT profile.
@@ -85,6 +96,7 @@ CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is no
 ## Where files go
 
 - **Windows and Linux:** imported files, settings and high scores go to `userdata/` beside the program, or to your user configuration folder if that place is not writable.
+- **Android:** the app's private storage; uninstalling the app deletes it.
 - **macOS:** `~/Library/Application Support/Pinball Illusions/`, with the imported game in `Data` and scores and settings in `State`. Hold `Option` while the app starts to choose another copy.
 
 To name the game on the command line:
@@ -106,17 +118,18 @@ A few things differ on purpose. See [changes from the original](docs/changes-fro
 ## Beta limitations
 
 - The Windows build has had little testing on physical Windows machines so far.
-- There is no Android build yet.
+- The Android build has only been started on an emulator.
 - The floppy version is not supported.
 
 ## Build and documentation
 
-Building needs Go, plus the Xcode command line tools on macOS or the SDL2 development files on Linux. No game files are needed.
+Building needs Go, plus the Xcode command line tools on macOS or the SDL2 development files on Linux. The Android app needs the Android SDK, NDK 28 and Gradle 9.6. No game files are needed.
 
 ```sh
 CGO_ENABLED=0 GOOS=windows go build -trimpath -ldflags=-H=windowsgui -o pinballillusions.exe ./cmd/pinballillusions
 python3 tools/build_linux.py
 tools/build_macos.sh
+tools/build_android_engine.sh && gradle -p hosts/android :app:assembleDebug
 ```
 
 - [Changes from the original](docs/changes-from-original.md)

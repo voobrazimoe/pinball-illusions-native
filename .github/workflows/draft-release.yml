@@ -1,5 +1,5 @@
 name: Draft release
-# Collects what the Build workflow made for the same commit into a DRAFT
+# Collects what the Build and Android workflows made for the same commit into a DRAFT
 # prerelease. Nothing is public until the owner presses Publish.
 on:
   workflow_dispatch:
@@ -35,9 +35,13 @@ jobs:
           run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           test -n "$run"
           gh run download "$run" --dir dl
+          android=$(gh run list --workflow android.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$android"
+          gh run download "$android" --dir dl
           python3 tools/package_release.py dl/PinballIllusions-Windows-x64/pinballillusions.exe "dl/PinballIllusions-macOS-universal/Pinball Illusions.zip"
           cp dl/PinballIllusions-Linux-x64/* release/
           cp dl/PinballIllusions-Windows-x64/pinballillusions.exe release/
+          cp dl/PinballIllusions-Android/PinballIllusions-android.apk release/
           cd release && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt . && cat SHA256SUMS.txt
       - name: Create the draft
         run: |
