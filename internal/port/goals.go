@@ -444,14 +444,20 @@ func (g *Game) giveEach(c uint32, most uint16) {
 }
 
 // pickOne runs one of the scripts of a list by chance (2E51Dh). Each has its
-// flags, the number up to which it is taken, and the script.
+// flags, the number up to which it is taken, and the script. Those that can be
+// taken once are free again with the next ball. On The Vikings that is all of
+// them, and the original hangs when a ball takes them all and one more; here
+// they are free again then too.
 func (g *Game) pickOne(list uint32) {
 	const (
 		once, was = 1, 2
 		again     = 0x5D
 	)
-	for n := g.d16(randomNumber); ; n += again {
+	for n, tries := g.d16(randomNumber), 0; ; n, tries = n+again, tries+1 {
 		n &= 0xFF
+		if tries == 0x100 { // n has had every value
+			g.freePicks(list)
+		}
 		e := list
 		for n >= g.d16(e+2) {
 			e += 8
@@ -500,5 +506,13 @@ func (g *Game) slides() {
 		g.p32(at, high)
 		g.p32(at+4, low)
 		g.p8(s+slideMoves, 0)
+	}
+}
+
+// freePicks lets pickOne take all of a list's scripts again.
+func (g *Game) freePicks(list uint32) {
+	const last = 0x100
+	for g.off(list, 2); g.d16(list+2) < last; g.off(list, 2) {
+		list += 8
 	}
 }

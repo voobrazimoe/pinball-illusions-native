@@ -4,11 +4,11 @@ package port
 // For a ball, some things stay as the player has left them.
 
 const (
-	allBalls   = 0x10AE // from vars: the records of the balls
-	ballSize   = 0x76
-	mostBalls  = 13
-	allGoals   = 0x28E2 // from vars: lists that end with 0
-	slideLists = 0x28EA
+	allBalls  = 0x10AE // from vars: the records of the balls
+	ballSize  = 0x76
+	mostBalls = 13
+	allGoals  = 0x28E2 // from vars: lists that end with 0
+	pickLists = 0x28EA
 
 	showRing = 0xF618 // a variable of the program: the memory of showList
 )
@@ -178,12 +178,7 @@ func (g *Game) resetCounters(newGame bool) {
 			g.p8(step+stepDone, 0)
 		}
 	})
-	g.each(g.d32(v+slideLists), func(s uint32) {
-		const last = 0x100
-		for g.off(s, 2); g.d16(s+2) < last; g.off(s, 2) {
-			s += 8
-		}
-	})
+	g.each(g.d32(v+pickLists), g.freePicks)
 }
 
 // resetDisplay forgets what the display shows (2A30Eh).

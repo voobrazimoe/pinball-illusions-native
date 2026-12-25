@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -118,8 +119,12 @@ func LoadCore(prog dos.Program, data, state string, from Start, ns int64) (*Engi
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if len(record) != 0 && len(record) != dos.RecordSize {
-		return nil, fmt.Errorf("%s has %d bytes, not %d", filepath.Join(state, recordFile), len(record), dos.RecordSize)
+	if record, err = checkRecord(record); err != nil { // start with a new one, but keep it
+		file := filepath.Join(state, recordFile)
+		fmt.Fprintf(os.Stderr, "%s is damaged: %v\n", file, err)
+		if err := os.Rename(file, file+".damaged"); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not keep it:", err)
+		}
 	}
 	e := &Engine{prog: prog, data: data, state: state, record: record, pulses: map[uint8]int{}}
 	if err := e.readSettings(); err != nil {
@@ -282,13 +287,15 @@ func (e *Engine) render() {
 	if e.img == nil || e.img.Rect != e.picture.Rect {
 		e.img = image.NewRGBA(e.picture.Rect)
 	}
-	var colors [256][4]byte
+	var colors [256]uint32
 	for i, c := range e.picture.Palette {
 		r, g, b, _ := c.RGBA()
-		colors[i] = [4]byte{byte(r), byte(g), byte(b), 255}
+		colors[i] = r&0xFF | g&0xFF<<8 | b&0xFF<<16 | 0xFF<<24
 	}
-	for i, p := range e.picture.Pix {
-		copy(e.img.Pix[4*i:4*i+4], colors[p][:])
+	to := e.img.Pix
+	for _, p := range e.picture.Pix {
+		binary.LittleEndian.PutUint32(to, colors[p])
+		to = to[4:]
 	}
 }
 
