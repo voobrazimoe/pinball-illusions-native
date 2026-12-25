@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts the app without a game on the connected device or emulator: the first
-# screen comes up, survives rotation, input and the home key, and nothing crashes.
+# screen comes up, survives rotation, input and the background, and nothing crashes.
 set -eu
 apk=$1
 package=io.github.voobrazimoe.pinballillusions
@@ -42,7 +42,8 @@ adb shell wm user-rotation lock 0
 wait_for 'A1_VIEWPORT.*orientation=portrait'
 adb shell input keyevent KEYCODE_F1 KEYCODE_ENTER KEYCODE_SHIFT_LEFT KEYCODE_SPACE
 adb shell input swipe 250 600 250 300 200
-adb shell input keyevent KEYCODE_HOME
+# not the home key: a busy emulator can lose it
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 wait_for 'A3_INPUT_STATE resumed=0'
 adb logcat -c -b main
 adb shell am start -W -n "$package/.PinballActivity" --ez PF_DIAGNOSTICS true
