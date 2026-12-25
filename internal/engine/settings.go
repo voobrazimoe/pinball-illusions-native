@@ -44,11 +44,13 @@ func (e *Engine) readSettings() error {
 	return nil
 }
 
-func (e *Engine) set(key, value string) {
+func (e *Engine) set(key, value string) { e.setAll([2]string{key, value}) }
+
+func (e *Engine) setAll(keys ...[2]string) {
 	if e.state == "" {
 		return
 	}
-	if err := settings.SetText(e.state, [2]string{key, value}); err != nil {
+	if err := settings.SetText(e.state, keys...); err != nil {
 		fmt.Fprintln(os.Stderr, "Could not save settings.ini:", err)
 		e.notice.Show("COULD NOT SAVE", e.now)
 	}
@@ -112,8 +114,7 @@ func (e *Engine) nextTracks() {
 }
 
 func (e *Engine) saveMusic() {
-	e.set(musicKey, e.music.String())
-	e.set(tracksKey, tracksName(e.useCD))
+	e.setAll([2]string{musicKey, e.music.String()}, [2]string{tracksKey, tracksName(e.useCD)})
 }
 
 func (e *Engine) nextCRT() {

@@ -238,17 +238,51 @@ func (v *VGA) FullTable(img *image.Paletted, below bool) *image.Paletted {
 			row = (y - display) * tablePitch
 		}
 		line := img.Pix[y*img.Stride:][:TableWidth]
-		for x := range line {
-			line[x] = v.Planes[x&3][row+x>>2]
-		}
+		v.unchained(line, row, 0)
 	}
 	return img
+}
+
+// unchained reads a line of 256 colors, four pixels to an address, from
+// address row on, shift pixels in.
+func (v *VGA) unchained(line []byte, row, shift int) {
+	var planes [4]*[0x10000]byte
+	var at [4]uint16
+	for i := range planes {
+		k := i + shift
+		planes[i], at[i] = &v.Planes[k&3], uint16(row+k>>2)
+	}
+	for n := uint16(0); len(line) >= 4; n++ {
+		line[0], line[1] = planes[0][at[0]+n], planes[1][at[1]+n]
+		line[2], line[3] = planes[2][at[2]+n], planes[3][at[3]+n]
+		line = line[4:]
+	}
+}
+
+// planar reads a line of 16 colors, eight pixels to an address.
+func (v *VGA) planar(line []byte, row, shift int) {
+	var colors [16]byte
+	for i := range colors {
+		colors[i] = v.attr[byte(i)&v.attr[0x12]] & 63
+	}
+	at, bit := uint16(row+shift>>3), 7-shift&7
+	for x := 0; x < len(line); at++ {
+		a, b, c, d := v.Planes[0][at], v.Planes[1][at], v.Planes[2][at], v.Planes[3][at]
+		for ; bit >= 0 && x < len(line); bit-- {
+			line[x] = colors[a>>bit&1|b>>bit&1<<1|c>>bit&1<<2|d>>bit&1<<3]
+			x++
+		}
+		bit = 7
+	}
 }
 
 func (v *VGA) palette(p color.Palette) {
 	for i := range p {
 		d := v.DAC[i*3 : i*3+3]
-		p[i] = color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
+		c := color.RGBA{d[0]<<2 | d[0]>>4, d[1]<<2 | d[1]>>4, d[2]<<2 | d[2]>>4, 255}
+		if p[i] != c { // putting it there allocates
+			p[i] = c
+		}
 	}
 }
 
@@ -304,19 +338,16 @@ func (v *VGA) picture(img *image.Paletted, swapped bool) *image.Paletted {
 			}
 		}
 		line := img.Pix[at*img.Stride:][:width]
-		for x := range line {
-			k := x + shift
-			if planar {
-				at, bit, i := (row+k>>3)&0xFFFF, 7-k&7, byte(0)
-				for p := range v.Planes {
-					i |= v.Planes[p][at] >> bit & 1 << p
-				}
-				line[x] = v.attr[i&v.attr[0x12]] & 63
-			} else if chained {
+		switch {
+		case planar:
+			v.planar(line, row, shift)
+		case chained:
+			for x := range line {
+				k := x + shift
 				line[x] = v.Planes[k&3][(row+k)&0xFFFC]
-			} else {
-				line[x] = v.Planes[k&3][(row+k>>2)&0xFFFF]
 			}
+		default:
+			v.unchained(line, row, shift)
 		}
 	}
 	return img

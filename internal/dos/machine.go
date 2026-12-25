@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
@@ -208,8 +209,9 @@ func (m *Machine) Run() (err error) {
 		case nil:
 		case exit:
 			err = r.err
-		default:
-			panic(r)
+		default: // a bug; the host can tell the player and end in order
+			fmt.Fprintf(os.Stderr, "%v\n%s", r, debug.Stack())
+			err = fmt.Errorf("internal error: %v", r)
 		}
 	}()
 	m.C.Call(entry)

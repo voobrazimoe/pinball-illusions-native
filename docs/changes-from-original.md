@@ -11,6 +11,9 @@ The port plays as the DOS CD version does. What it does differently, on purpose:
   frames a second and would cut each one short.
 - **Music comes back after a game** on Babewatch and The Vikings, whose end
   tunes stop for good in the original.
+- **The Vikings do not hang** when one ball gets more than eight of the random
+  awards. The original gives each of them once per ball and then looks for
+  another one forever; here they start over.
 - **The high resolutions always work**, so there is no message about the SVGA
   card after the options.
 - **F10 opens the options.** In the original they are shown when it starts with
