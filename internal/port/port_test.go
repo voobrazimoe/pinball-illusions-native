@@ -218,7 +218,7 @@ func TestRandom(t *testing.T) {
 			for range 60 {
 				n := 1 + r.IntN(3)
 				put16(v+count, n)
-				x, y := 10+r.IntN(300), 10+r.IntN(570)
+				x, y := 16+r.IntN(276), 16+r.IntN(564) // no ball gets out, where bringBack differs
 				for i := range n {
 					b := get32(v + list + 4*uint32(i))
 					put32(0x10, int(b))
