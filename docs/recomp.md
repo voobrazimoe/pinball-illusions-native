@@ -163,6 +163,12 @@ The options screen also has VIEW, MUSIC, TRACKS (CD or modules) and CRT (where t
 host can draw it), which the keys above change as well. They work at once;
 leaving without saving takes them back.
 
+ROTATE (`rotate` in `settings.ini`: off, right or left) turns the picture by 90
+degrees. The hosts do it, after the CRT profile, so the scanlines stay along the
+picture's rows (`hostabi.Turner`); the frame itself is upright. Android does not
+offer it. Turning it on shows the whole table, turning it off gives the earlier
+view back.
+
 Options, high scores and `settings.ini` are kept in `userdata` beside the
 program.
 

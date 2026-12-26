@@ -35,16 +35,7 @@ func TestMatrix(t *testing.T) {
 		}
 	}
 	shot := func(name string) []byte {
-		if d := os.Getenv("PI_SHOTS"); d != "" {
-			f, err := os.Create(filepath.Join(d, name+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, e.Frame()); err != nil {
-				t.Fatal(err)
-			}
-		}
+		savePicture(t, e, name)
 		return bytes.Clone(e.Frame().Pix)
 	}
 	run(20)
@@ -133,5 +124,22 @@ func TestMatrix(t *testing.T) {
 			t.Errorf("resolution %d: the display is not below the whole table", resolution)
 		}
 		e.wholeBottom = false
+	}
+}
+
+// savePicture puts the frame into the folder PI_SHOTS, if there is one.
+func savePicture(t *testing.T, e *Engine, name string) {
+	t.Helper()
+	d := os.Getenv("PI_SHOTS")
+	if d == "" {
+		return
+	}
+	f, err := os.Create(filepath.Join(d, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, e.Frame()); err != nil {
+		t.Fatal(err)
 	}
 }

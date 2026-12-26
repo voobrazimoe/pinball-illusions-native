@@ -2,7 +2,7 @@ github.com/jfreymuth/oggvorbis v1.0.6 h1:tDsGSDyyvonacsvge6mUP9lN4T+7PZZ/CnTUcEt
 github.com/jfreymuth/oggvorbis v1.0.6/go.mod h1:B7bS+pWCtjSqks+24YBvmwTL6YbMWx15/Jx2lXlXFfc=
 github.com/ulikunitz/xz v0.5.15 h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=
 github.com/ulikunitz/xz v0.5.15/go.mod h1:nbz6k7qbPmH4IRqmfOplQw/tblSgqTqBwxkY0oWt/14=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261225080016-777c4c2e169d h1:JRF8uUHGjoqSIo+otSonW8su3nZuXDV+mRBesPzWWyI=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261225080016-777c4c2e169d/go.mod h1:L2TRVAt/1Ek5Ac3tolY8UdWigGK9iqmxfBHKI6+q6fk=
+github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261226093223-dcb8cb38feed h1:eY1QM2DTSu6PnxjZWT5R2EQHtpt8v1AqdYTexq2MG/k=
+github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261226093223-dcb8cb38feed/go.mod h1:L2TRVAt/1Ek5Ac3tolY8UdWigGK9iqmxfBHKI6+q6fk=
 golang.org/x/image v0.25.0 h1:Y6uW6rH1y5y/LK1J8BPWZtr6yZ7hrsy6hFrXjgsc2fQ=
 golang.org/x/image v0.25.0/go.mod h1:tCAmOEGthTtkalusGp1g3xa2gke8J6c2N565dTyl9Rs=

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
@@ -19,10 +20,14 @@ const (
 	viewKey   = "view"         // scroll or table
 	matrixKey = "matrix"       // bottom or top, of the scrolling view
 	wholeKey  = "matrix-table" // top or bottom, of the whole table
+	turnKey   = "rotate"       // one of turnNames
 )
 
 // crtNames are the hosts' CRT profiles by number, as in the other two ports.
 var crtNames = []string{"off", "lottes", "hyllian", "pi"}
+
+// turnNames are the ways to turn the picture, by hostabi.Turn.
+var turnNames = []string{"off", "right", "left"}
 
 // readSettings takes the settings from the state folder.
 func (e *Engine) readSettings() error {
@@ -41,6 +46,12 @@ func (e *Engine) readSettings() error {
 			e.crt = uint32(i)
 		}
 	}
+	for i, name := range turnNames {
+		if keys[turnKey] == name {
+			e.turn = hostabi.Turn(i)
+		}
+	}
+	e.uprightView = e.fullTable
 	return nil
 }
 
@@ -127,6 +138,44 @@ func (e *Engine) nextCRT() {
 	e.crt = (e.crt + 1) % uint32(len(crtNames))
 	e.set(crtKey, crtNames[e.crt])
 }
+
+// nextTurn turns the picture for a monitor on its side. A tall picture is
+// made for the whole table, so that comes with it; without it the earlier
+// view is back.
+func (e *Engine) nextTurn() {
+	turn := (e.turn + 1) % hostabi.Turn(len(turnNames))
+	view := true
+	switch {
+	case e.turn == hostabi.TurnNone:
+		e.uprightView = e.fullTable
+	case turn == hostabi.TurnNone:
+		view = e.uprightView
+	default:
+		view = e.fullTable
+	}
+	e.setTurn(turn, view)
+}
+
+func (e *Engine) setTurn(turn hostabi.Turn, whole bool) {
+	if e.turn != turn {
+		e.turn = turn
+		e.set(turnKey, turnNames[turn])
+	}
+	if e.fullTable != whole {
+		e.nextView()
+	}
+}
+
+// Turn is what the host does with the picture, and SetTurnSupport tells
+// whether it can.
+func (e *Engine) Turn() hostabi.Turn {
+	if !e.turnSupported {
+		return hostabi.TurnNone
+	}
+	return e.turn
+}
+
+func (e *Engine) SetTurnSupport(ok bool) { e.turnSupported = ok }
 
 func (e *Engine) nextView() {
 	e.fullTable = !e.fullTable

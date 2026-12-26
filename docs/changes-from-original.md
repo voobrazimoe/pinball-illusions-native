@@ -22,9 +22,12 @@ The port plays as the DOS CD version does. What it does differently, on purpose:
   `/O`.
 - **The whole table** can be shown at once, and the score display put at the top
   or the bottom.
+- **The picture can be turned** by 90 degrees for a monitor on its side while
+  the desktop stays wide. That brings the whole table with it.
 - **Leaving the window or the app pauses the ball**, as in Pinball Fantasies. If
   the system ends the app before the player comes back, the next start goes on
   with the game that was suspended. That works once, so it does not take a game
   back in time (`internal/engine/suspend.go`).
 
-The options have rows for these: VIEW, MATRIX, MUSIC, TRACKS and CRT.
+The options have rows for these: VIEW, MATRIX, MUSIC, TRACKS,
+CRT and ROTATE.

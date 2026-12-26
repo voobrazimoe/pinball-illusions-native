@@ -53,7 +53,8 @@
         "view": "scroll",
         "matrix": "bottom",
         "matrix-table": "top",
-        "crt": "off"
+        "crt": "off",
+        "rotate": "off"
       }
     }
   ],
@@ -386,6 +387,35 @@
       ],
       "defaults": {
         "matrix-table": "top"
+      }
+    },
+    {
+      "id": "rotate",
+      "label": "Rotate picture",
+      "help": "For a monitor on its side while the desktop stays wide. Choose the whole table as the view with it.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rotate": "off"
+          }
+        },
+        {
+          "label": "90 right",
+          "set": {
+            "rotate": "right"
+          }
+        },
+        {
+          "label": "90 left",
+          "set": {
+            "rotate": "left"
+          }
+        }
+      ],
+      "defaults": {
+        "rotate": "off"
       }
     },
     {

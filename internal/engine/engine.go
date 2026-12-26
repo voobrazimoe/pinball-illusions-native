@@ -74,15 +74,18 @@ type Engine struct {
 	audio *dos.Audio
 	useCD bool
 
-	music        music.Mode
-	crt          uint32
-	crtSupported bool
-	fullTable    bool
-	matrixTop    bool // the display above the scrolling table,
-	wholeBottom  bool // and below the whole one
-	tallHost     bool
-	notice       overlay.Notice
-	noticeFrame  *image.RGBA
+	music         music.Mode
+	crt           uint32
+	crtSupported  bool
+	turn          hostabi.Turn // for a monitor on its side
+	turnSupported bool
+	uprightView   bool // fullTable before the picture was turned
+	fullTable     bool
+	matrixTop     bool // the display above the scrolling table,
+	wholeBottom   bool // and below the whole one
+	tallHost      bool
+	notice        overlay.Notice
+	noticeFrame   *image.RGBA
 
 	state  string // folder of settings.ini and the record, or empty
 	record []byte
