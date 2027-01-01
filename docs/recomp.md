@@ -163,6 +163,10 @@ The options screen also has VIEW, MUSIC, TRACKS (CD or modules) and CRT (where t
 host can draw it), which the keys above change as well. They work at once;
 leaving without saving takes them back.
 
+HEADPHONES (`headphones` in `settings.ini`: off or on) gives each side of the
+finished sound, CD tracks included, the lows of the other, for the hard stereo
+of the modules in headphones (`trilogy/headphones`).
+
 ROTATE (`rotate` in `settings.ini`: off, right or left) turns the picture by 90
 degrees. The hosts do it, after the CRT profile, so the scanlines stay along the
 picture's rows (`hostabi.Turner`); the frame itself is upright. Android does not

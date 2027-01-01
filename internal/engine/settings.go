@@ -16,6 +16,7 @@ import (
 const (
 	musicKey  = "music"        // on, jingles or off
 	tracksKey = "tracks"       // cd or mod
+	softKey   = "headphones"   // off or on
 	crtKey    = "crt"          // one of crtNames
 	viewKey   = "view"         // scroll or table
 	matrixKey = "matrix"       // bottom or top, of the scrolling view
@@ -35,6 +36,7 @@ func (e *Engine) readSettings() error {
 	e.music, _ = music.Parse(keys[musicKey])
 	// before there was tracks, music had its values
 	e.useCD = keys[tracksKey] != "mod" && keys[musicKey] != "mod"
+	e.headphones.On = keys[softKey] == "on"
 	e.fullTable = keys[viewKey] == "table"
 	e.matrixTop = keys[matrixKey] == "top"
 	e.wholeBottom = keys[wholeKey] == "bottom"
@@ -116,6 +118,15 @@ func (e *Engine) nextTracks() {
 	e.useCD = !e.useCD
 	e.setCD(e.useCD)
 	e.saveMusic()
+}
+
+func (e *Engine) nextHeadphones() {
+	e.headphones.On = !e.headphones.On
+	value := "off"
+	if e.headphones.On {
+		value = "on"
+	}
+	e.set(softKey, value)
 }
 
 func (e *Engine) setCD(on bool) {

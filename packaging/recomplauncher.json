@@ -53,6 +53,7 @@
         "view": "scroll",
         "matrix": "bottom",
         "matrix-table": "top",
+        "headphones": "off",
         "crt": "off",
         "rotate": "off"
       }
@@ -231,6 +232,29 @@
       ],
       "defaults": {
         "tracks": "cd"
+      }
+    },
+    {
+      "id": "headphones",
+      "label": "Softer stereo for headphones",
+      "help": "Each side is heard a little in the other too, as with loudspeakers. Off is the hard stereo of the Amiga.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "headphones": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "headphones": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "headphones": "off"
       }
     },
     {

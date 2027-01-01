@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/headphones"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/overlay"
@@ -75,6 +76,7 @@ type Engine struct {
 	useCD bool
 
 	music         music.Mode
+	headphones    headphones.Mixer // the softer stereo
 	crt           uint32
 	crtSupported  bool
 	turn          hostabi.Turn // for a monitor on its side
@@ -283,6 +285,7 @@ func (e *Engine) Advance(ns int64, sink func([]byte) error) error {
 		return nil
 	}
 	e.render()
+	e.headphones.Process(e.pcm)
 	if sink != nil && len(e.pcm) > 0 {
 		return sink(e.pcm)
 	}

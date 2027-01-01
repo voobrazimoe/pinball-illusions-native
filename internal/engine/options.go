@@ -29,7 +29,8 @@ func (e *Engine) optionRows() []port.Setting {
 		tracks.Value = func() string { return "MODULES (NO CD FILES)" }
 		tracks.Next = func() {}
 	}
-	rows = append(rows, tracks)
+	rows = append(rows, tracks,
+		port.Setting{Name: "HEADPHONES", Value: pick(&e.headphones.On, "ON", "OFF"), Next: e.nextHeadphones})
 	if e.crtSupported {
 		rows = append(rows, port.Setting{Name: "CRT", Next: e.nextCRT,
 			Value: func() string { return strings.ToUpper(crtNames[e.crt]) }})
