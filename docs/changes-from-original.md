@@ -28,8 +28,8 @@ The port plays as the DOS CD version does. What it does differently, on purpose:
   the system ends the app before the player comes back, the next start goes on
   with the game that was suspended. That works once, so it does not take a game
   back in time (`internal/engine/suspend.go`).
-- **Softer stereo for headphones.** HEADPHONES in the options gives each side the
-  lows of the other. It is off at first, and then the sound is as before.
+- **Softer stereo for headphones.** HEADPHONES in the options, or H, gives each
+  side the lows of the other. It is off at first, and then the sound is as before.
 
 The options have rows for these: VIEW, MATRIX, MUSIC, TRACKS, HEADPHONES,
 CRT and ROTATE.

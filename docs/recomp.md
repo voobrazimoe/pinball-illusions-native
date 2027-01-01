@@ -148,6 +148,7 @@ These keys are the port's, not the original's:
 | M | music and jingles, jingles only, or effects only; the original has on and off |
 | F9 | [CD tracks or modules](sound.md) |
 | V | the whole table at once, or scrolling |
+| H | softer stereo for headphones, on or off |
 | F10 | the options, except during a game |
 
 The mouse button launches the ball too.

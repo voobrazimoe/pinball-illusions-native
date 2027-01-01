@@ -68,6 +68,7 @@ const (
 	keyM = 0x32
 	keyP = 0x19
 	keyV = 0x2F
+	keyH = 0x23
 )
 
 // hostKey does what a key of the port does and tells whether code is one. In
@@ -81,6 +82,13 @@ func (e *Engine) hostKey(code uint8) bool {
 	case code == keyM:
 		e.nextMusic()
 		e.notice.Show(e.music.Notice(), e.now)
+	case code == keyH:
+		e.nextHeadphones()
+		text := "HEADPHONES OFF"
+		if e.headphones.On {
+			text = "HEADPHONES ON"
+		}
+		e.notice.Show(text, e.now)
 	case code == keyF9:
 		e.nextTracks()
 		switch {

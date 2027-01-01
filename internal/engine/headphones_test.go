@@ -57,9 +57,18 @@ func TestHeadphones(t *testing.T) {
 	}
 	press(keyEnter)
 	check(true, "on", "Enter")
+	press(keyH)
+	check(true, "on", "H in the options, where letters are the game's")
 	savePicture(t, e, "options_headphones")
 	press(keyEsc)
 	check(false, "off", "Esc")
+
+	e = load(Start{Table: 1})
+	run(e, 20)
+	e.Key(keyH)
+	check(true, "on", "H")
+	e.Key(keyH)
+	check(false, "off", "H again")
 
 	plain := run(load(Start{Table: 1}), 400)
 	settings.SetText(state, [2]string{softKey, "on"})
