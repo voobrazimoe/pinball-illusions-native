@@ -10,13 +10,14 @@ import (
 
 // SetAction holds or releases a control of a table, whatever key or button
 // works it. In the menu the flippers choose between the table and its
-// information: the macOS host sends them for the side arrows.
+// information: the macOS host sends them for the side arrows. Before it, in
+// the credits, Shift and Ctrl are keys of the hidden greetings instead.
 func (e *Engine) SetAction(action uint32, down bool) error {
 	if action >= uint32(len(actionKeys)) {
 		return errors.New("unknown action")
 	}
 	e.held[action] = down
-	if down && !e.ended && e.m.Screen() == dos.Menu {
+	if down && !e.ended && e.m.Screen() == dos.Menu && e.m.Choosing() {
 		switch action {
 		case hostabi.Left:
 			e.press(cursorLeft)
@@ -61,6 +62,14 @@ func (e *Engine) Key(code uint8) {
 	// the game launches by itself.
 	if e.ended || code > lastCode {
 		return
+	}
+	// Caps Lock, Shift and Ctrl are only for the greetings, which the credits
+	// wait for. On a table Shift would work a flipper a second time.
+	switch code {
+	case keyCapsLock, keyCtrl, keyLeft, keyRight:
+		if e.m.Screen() != dos.Menu || e.m.Choosing() {
+			return
+		}
 	}
 	if e.hostKey(code) {
 		return

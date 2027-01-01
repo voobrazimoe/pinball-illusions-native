@@ -42,16 +42,18 @@ const (
 // DOS make codes. The tables read Shift, Ctrl and Alt for the flippers,
 // Enter for the plunger and Space for a nudge.
 const (
-	keyEnter = 0x1C
-	keyJoin  = 0x9C // Enter of the number pad
-	keyLeft  = 0x2A
-	keyRight = 0x36
-	keySpace = 0x39
-	keyF1    = 0x3B
-	keyF9    = 0x43
-	keyF10   = 0x44
-	keyEsc   = 0x01
-	lastCode = 0x58 // F12, the last key of a PC keyboard
+	keyEnter    = 0x1C
+	keyJoin     = 0x9C // Enter of the number pad
+	keyLeft     = 0x2A
+	keyRight    = 0x36
+	keyCtrl     = 0x1D
+	keyCapsLock = 0x3A
+	keySpace    = 0x39
+	keyF1       = 0x3B
+	keyF9       = 0x43
+	keyF10      = 0x44
+	keyEsc      = 0x01
+	lastCode    = 0x58 // F12, the last key of a PC keyboard
 
 	cursorUp, cursorLeft, cursorRight, cursorDown = 0x48, 0x4B, 0x4D, 0x50
 )

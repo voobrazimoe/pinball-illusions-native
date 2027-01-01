@@ -10,6 +10,7 @@
 /* As Shape in internal/engine. */
 #define PF_GAME_LOGICAL_HEIGHT(w,h) \
     ((w)==320&&(h)==400 ? 240 : (w)==640&&(h)==240 ? 480 : (h)==290 ? 145 : (h)==224 ? 269 : (h)==200 || (h)==400 ? (h)*6/5 : (h))
-/* Tab, for the menu's hidden greetings. */
+/* Tab, Caps Lock, Shift and Ctrl, for the hidden greetings. */
 #define PF_GAME_TAB_KEY 15
+#define PF_GAME_MODIFIER_KEYS 1
 #endif

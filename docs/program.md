@@ -56,3 +56,10 @@ The menu's routines are called through pointers that have the sum of the
 code's own bytes added (4CF2h), so changed code does not run.
 [Its music](sound.md) is a module after the intro, and CD track 51 after a
 table.
+
+## The hidden greetings
+
+Tab, Caps Lock, left Shift and Ctrl as the last four keys during the title and
+the credits open a page of greetings (4871h), which Esc leaves for the menu. The
+hosts send the last three as keys for this, and the engine lets them through
+only there: everywhere else they are flippers.
