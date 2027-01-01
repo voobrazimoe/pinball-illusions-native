@@ -70,6 +70,7 @@ On a table:
 | `M` | Cycle music modes: music and jingles, jingles, effects only |
 | `F9` | CD tracks or modules |
 | `S` | Cycle CRT profiles |
+| `H` | Softer stereo for headphones, on or off |
 | `Alt+Enter` (Windows/Linux) | Toggle borderless fullscreen |
 | `Option+Return`, `Command+F` or View → Toggle Full Screen (macOS) | Toggle native fullscreen |
 | `Esc`, then `Y` | Back to the menu |
@@ -108,7 +109,9 @@ A ball in play waits in the pause when you leave the app. If Android closes it m
 
 ## Options
 
-`F10` opens the options, except during a game. The original's: 3 or 5 balls, table angle, scrolling, the most balls in a multiball, tilt and resolution. The port adds the view, the place of the score display (each view keeps its own), music, tracks, the CRT profile and rotation.
+`F10` opens the options, except during a game. The original's: 3 or 5 balls, table angle, scrolling, the most balls in a multiball, tilt and resolution. The port adds the view, the place of the score display (each view keeps its own), music, tracks, the CRT profile, headphones and rotation.
+
+`HEADPHONES` softens the stereo for headphones: some of the low tones of each side also reach the other ear, as with speakers. It is off by default, and `H` switches it in the menu and during a game.
 
 **A monitor on its side.** If the system knows about it (a portrait display), go fullscreen and press `V` on a table for the whole table. If the desktop stays wide, set `ROTATE` in the options to `90 RIGHT` or `90 LEFT`: the game turns its own picture on Windows, Linux and macOS and shows the whole table.
 
